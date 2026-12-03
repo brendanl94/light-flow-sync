@@ -1,0 +1,39 @@
+# Local working notes: device addresses, test logs, plans. Never committed.
+notes/
+
+# Secrets: Hue pairing credentials, env files, signing material
+.env*
+*.token
+.hue_credentials*.json
+*.p12
+*.a2scert
+
+# macOS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+*.tsbuildinfo
+
+# .NET
+bin/
+obj/
+
+# Build output, packages and logs
+dist/
+dist-local/
+build/
+!tv/build/
+*.tpk
+*.wgt
+*.log
+
+# Reference checkouts of other projects

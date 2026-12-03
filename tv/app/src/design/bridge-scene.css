@@ -1,0 +1,369 @@
+/* BridgeScene: a bridge in CSS 3D. Only transform and opacity animate.
+   Proportions follow the real devices: fractions of the body width W are noted. */
+
+.bs {
+  /* Shape, square bridge: soft rounded edges, button 0.37 W with a thin light
+     ring around it, three small LEDs in a row near the back edge. */
+  --bs-size: 372px;            /* W */
+  --bs-r: 76px;                /* corner radius 0.205 W */
+  --bs-h: 104px;               /* height 0.28 W */
+  --bs-c: calc(var(--bs-size) / 2 - var(--bs-r));
+  --bs-fillet: 16px;           /* rounded top edge */
+  --bs-btn: 138px;             /* 0.37 W */
+  --bs-ring: 154px;            /* ring outer 0.41 W */
+  --bs-btn-h: 26px;            /* raised so the press reads */
+  --bs-travel: 18px;
+  --bs-ripple-k: 2.2;
+  --bs-dish: var(--bs-dish-c); /* the button sits in a shallow dish */
+  --bs-acc: var(--cyan);
+  --bs-acc-rgb: 53, 214, 255;
+
+  /* Finish: white, for the dark theme. The finish follows the theme so the
+     device stands out from the background; the shape follows the model. */
+  --bs-led: #bfe9ff;
+  --bs-led-glow: rgba(var(--bs-acc-rgb), 0.75);
+  --bs-top-a: #ffffff;
+  --bs-top-b: #dde1e8;
+  --bs-sheen: rgba(255, 255, 255, 0.75);
+  --bs-edge: rgba(255, 255, 255, 0.9);
+  --bs-dish-c: rgba(90, 100, 120, 0.16);
+  --bs-track: rgba(150, 178, 205, 0.45);
+  --bs-groove: rgba(80, 90, 110, 0.45);
+  --bs-fillet-c: rgba(255, 255, 255, 0.85);
+  --bs-side-a: #e8ebf0;
+  --bs-side-b: #6f7585;
+  --bs-cap-a: #ffffff;
+  --bs-cap-b: #e2e6ed;
+  --bs-cap-side-a: #e4e7ee;
+  --bs-cap-side-b: #9097a5;
+  --bs-led-off: 0.25;
+
+  position: relative;
+  width: 640px;
+  height: 640px;
+  margin: 0 auto;
+  perspective: 1500px;
+  perspective-origin: 50% 40%;
+}
+
+/* Shape, Bridge Pro: tighter edges, a flush button 0.55 W with a thin groove
+   (the light ring here is ours), a dot LED and a wider status light. */
+.bs-pro {
+  --bs-r: 70px;                /* 0.19 W */
+  --bs-h: 104px;               /* 0.28 W */
+  --bs-fillet: 7px;
+  --bs-btn: 205px;             /* 0.55 W */
+  --bs-ring: 213px;
+  --bs-ripple-k: 1.6;
+  --bs-dish: transparent;
+}
+
+/* Finish: matte black, for the light theme. */
+.theme-light .bs {
+  --bs-led: #ffffff;
+  --bs-led-glow: rgba(255, 255, 255, 0.55);
+  --bs-top-a: #34383f;
+  --bs-top-b: #16181c;
+  --bs-sheen: rgba(255, 255, 255, 0.1);
+  --bs-edge: rgba(255, 255, 255, 0.16);
+  --bs-dish-c: rgba(0, 0, 0, 0.28);
+  --bs-track: rgba(255, 255, 255, 0.07);
+  --bs-groove: rgba(0, 0, 0, 0.75);
+  --bs-fillet-c: rgba(255, 255, 255, 0.2);
+  --bs-side-a: #2c2f35;
+  --bs-side-b: #0b0c0e;
+  --bs-cap-a: #2c2f35;
+  --bs-cap-b: #1a1c20;
+  --bs-cap-side-a: #2a2d33;
+  --bs-cap-side-b: #08090b;
+  --bs-led-off: 0.18;
+}
+
+.bs i { display: block; }
+
+/* ---------- 2D backdrop: soft light behind, shadow below ---------- */
+
+.bs-glow {
+  position: absolute;
+  left: 40px;
+  top: 30px;
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, rgba(var(--bs-acc-rgb), 0.2), rgba(var(--bs-acc-rgb), 0.06) 55%, transparent);
+  opacity: 0.45;
+  transition: opacity var(--d-slow) var(--ease-out);
+}
+.bs-ready .bs-glow, .bs-waiting .bs-glow { opacity: 1; }
+
+.bs-floor {
+  position: absolute;
+  left: 100px;
+  top: 462px;
+  width: 440px;
+  height: 130px;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.3) 55%, transparent);
+  animation: bs-floor 6s var(--ease-in-out) infinite;
+}
+
+/* ---------- 3D body ---------- */
+
+.bs-float {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: bs-float 6s var(--ease-in-out) infinite;
+  will-change: transform;
+}
+
+.bs-tilt {
+  position: absolute;
+  left: calc(320px - var(--bs-size) / 2);
+  top: calc(270px - var(--bs-size) / 2);
+  width: var(--bs-size);
+  height: var(--bs-size);
+  transform-style: preserve-3d;
+  transform: rotateX(56deg) rotateZ(-36deg);
+  animation: bs-sway 9s var(--ease-in-out) infinite alternate;
+  will-change: transform;
+}
+
+.bs-tilt > * { position: absolute; left: 50%; top: 50%; }
+
+/* Walls: flat facets standing on the outline, each placed from its corner
+   centre (--sx, --sy), turned to face its normal (--a) and shaded --k1 to --k2.
+   Corner facets are inscribed in the arc so their ends meet the straight walls.
+   They rise 2px above the top face so its edge never leaves a hairline gap. */
+.bs-wall {
+  --w: calc(var(--bs-r) * 0.3902 + 2px);
+  --d: calc(var(--bs-r) * 0.9808);
+  --hh: calc(var(--bs-h) + 2px);
+  width: var(--w);
+  height: var(--hh);
+  margin: calc(var(--hh) / -2) 0 0 calc(var(--w) / -2);
+  background:
+    linear-gradient(to bottom, var(--bs-fillet-c), transparent var(--bs-fillet), transparent 72%, rgba(0, 0, 0, 0.32)),
+    linear-gradient(to right, color-mix(in srgb, var(--bs-side-a) calc(var(--k1) * 100%), var(--bs-side-b)), color-mix(in srgb, var(--bs-side-a) calc(var(--k2) * 100%), var(--bs-side-b)));
+  backface-visibility: hidden;
+  transform:
+    translate(calc(var(--sx) * var(--bs-c)), calc(var(--sy) * var(--bs-c)))
+    rotateZ(var(--a)) translateY(var(--d)) translateZ(calc(2px - var(--hh) / 2)) rotateX(-90deg);
+}
+.bs-wall-edge { --w: calc(2 * var(--bs-c) + 2px); --d: var(--bs-r); }
+
+.bs-top {
+  width: var(--bs-size);
+  height: var(--bs-size);
+  margin: calc(var(--bs-size) / -2) 0 0 calc(var(--bs-size) / -2);
+  border-radius: var(--bs-r);
+  background:
+    radial-gradient(circle, transparent calc(var(--bs-btn) / 2 - 1px), var(--bs-groove) calc(var(--bs-btn) / 2), var(--bs-groove) calc(var(--bs-btn) / 2 + 1.5px), var(--bs-track) calc(var(--bs-btn) / 2 + 2.5px), var(--bs-track) calc(var(--bs-ring) / 2 - 0.5px), transparent calc(var(--bs-ring) / 2 + 0.5px)),
+    radial-gradient(circle, var(--bs-dish) calc(var(--bs-ring) / 2), transparent calc(var(--bs-ring) / 2 + 46px)),
+    radial-gradient(circle at 26% 20%, var(--bs-sheen), transparent 58%),
+    linear-gradient(150deg, var(--bs-top-a), var(--bs-top-b));
+  box-shadow: inset 0 0 0 1.5px var(--bs-edge);
+}
+
+/* ---------- Light ring, glow and ripples ---------- */
+
+.bs-halo {
+  width: calc(var(--bs-ring) * 2);
+  height: calc(var(--bs-ring) * 2);
+  margin: calc(var(--bs-ring) * -1) 0 0 calc(var(--bs-ring) * -1);
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, transparent 40%, rgba(var(--bs-acc-rgb), 0.55) 50%, rgba(var(--bs-acc-rgb), 0.16) 66%, transparent);
+  opacity: 0;
+  transform: translateZ(0.3px);
+  transition: opacity var(--d-slow) var(--ease-out);
+}
+
+.bs-ring, .bs-ripple {
+  width: var(--bs-ring);
+  height: var(--bs-ring);
+  margin: calc(var(--bs-ring) / -2) 0 0 calc(var(--bs-ring) / -2);
+  border-radius: 50%;
+}
+/* The ring hugs the button, as on the real bridge. */
+.bs-ring {
+  border: calc((var(--bs-ring) - var(--bs-btn)) / 2) solid var(--bs-acc);
+  box-shadow: 0 0 12px rgba(var(--bs-acc-rgb), 0.85);
+  opacity: 0;
+  transform: translateZ(0.6px);
+  transition: opacity var(--d-slow) var(--ease-out);
+}
+.bs-pro .bs-ring { border-width: 4px; }
+.bs-ripple {
+  border: 3px solid rgba(var(--bs-acc-rgb), 0.9);
+  opacity: 0;
+  transform: translateZ(0.9px);
+}
+
+/* ---------- Status lights ---------- */
+
+.bs-led {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 3px;
+  background: var(--bs-led);
+  box-shadow: 0 0 6px 2px var(--bs-led-glow);
+  opacity: var(--bs-led-off);
+  transition: opacity var(--d-slow) var(--ease-out);
+}
+/* Square bridge: three lights 0.168 W apart, 0.157 W in from the back edge. */
+.bs-led-1 { transform: translate3d(-62px, -128px, 0.6px); opacity: 1; }
+.bs-led-2 { transform: translate3d(0, -128px, 0.6px); }
+.bs-led-3 { transform: translate3d(62px, -128px, 0.6px); }
+/* Pro: a dot and a wider light, 0.11 W in from the back edge. */
+.bs-pro .bs-led-1 { transform: translate3d(-17px, -145px, 0.6px); }
+.bs-pro .bs-led-2 { width: 16px; margin-left: -8px; transform: translate3d(20px, -145px, 0.6px); }
+.bs-pro .bs-led-3 { display: none; }
+
+/* ---------- Button: faceted side and cap; the wrapper sinks into the body ---------- */
+
+.bs-btn {
+  width: var(--bs-btn);
+  height: var(--bs-btn);
+  margin: calc(var(--bs-btn) / -2) 0 0 calc(var(--bs-btn) / -2);
+  transform-style: preserve-3d;
+  transform: translateZ(0);
+}
+/* The side runs from the cap down to one travel below the top face, so it
+   stays closed while pressed. */
+.bs-btn-side {
+  --w: calc(var(--bs-btn) * 0.2079 + 2px);
+  --hh: calc(var(--bs-btn-h) + var(--bs-travel));
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--w);
+  height: var(--hh);
+  margin: calc(var(--hh) / -2) 0 0 calc(var(--w) / -2);
+  background:
+    linear-gradient(to bottom, var(--bs-fillet-c), transparent 5px, transparent 45%, rgba(0, 0, 0, 0.25)),
+    linear-gradient(to right, color-mix(in srgb, var(--bs-cap-side-a) calc(var(--k1) * 100%), var(--bs-cap-side-b)), color-mix(in srgb, var(--bs-cap-side-a) calc(var(--k2) * 100%), var(--bs-cap-side-b)));
+  backface-visibility: hidden;
+  transform: rotateZ(var(--a)) translateY(calc(var(--bs-btn) * 0.4891)) translateZ(calc(var(--bs-btn-h) - var(--hh) / 2)) rotateX(-90deg);
+}
+.bs-btn-cap {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 36% 30%, var(--bs-cap-a), var(--bs-cap-a) 18%, var(--bs-cap-b) 80%),
+    var(--bs-cap-b);
+  box-shadow: inset 0 0 0 1.5px var(--bs-edge), inset 0 -6px 10px rgba(0, 0, 0, 0.1);
+  transform: translateZ(var(--bs-btn-h));
+}
+/* The pad's shadow on the cap, darkening as it comes closer. */
+.bs-btn-cap::after {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(8, 40, 60, 0.75), transparent);
+  opacity: 0;
+}
+
+/* ---------- Press pad: comes down from above onto the button ---------- */
+
+.bs-pad {
+  width: 108px;
+  height: 108px;
+  margin: -54px 0 0 -54px;
+  border-radius: 50%;
+  border: 4px solid var(--bs-acc);
+  background: radial-gradient(circle, rgba(var(--bs-acc-rgb), 0.55), rgba(var(--bs-acc-rgb), 0.2) 72%);
+  box-shadow: 0 0 12px rgba(var(--bs-acc-rgb), 0.7);
+  opacity: 0;
+  transform: translateZ(170px);
+}
+
+/* ---------- Phases ---------- */
+
+/* Ready: the ring is lit and breathes, with a slow ripple pointing at the button. */
+.bs-ready .bs-ring { opacity: 0.7; }
+.bs-ready .bs-halo { opacity: 0.55; animation: bs-breathe 2.6s var(--ease-in-out) infinite alternate; will-change: transform; }
+.bs-ready .bs-ripple { animation: bs-hint 2.6s var(--ease-out) infinite; will-change: transform; }
+.bs-ready .bs-ripple-2 { animation: none; }
+
+/* Waiting: base values are the pressed pose; the loop animates from there. */
+.bs-waiting .bs-ring { opacity: 1; animation: bs-ring 3.2s linear infinite; }
+.bs-waiting .bs-halo { opacity: 1; animation: bs-halo 3.2s linear infinite; will-change: transform; }
+.bs-waiting .bs-ripple { animation: bs-ripple 3.2s linear infinite; will-change: transform; }
+.bs-waiting .bs-ripple-2 { animation-delay: 0.36s; }
+.bs-waiting .bs-btn { transform: translateZ(calc(var(--bs-travel) * -1)); animation: bs-press 3.2s linear infinite; will-change: transform; }
+.bs-waiting .bs-btn-cap::after { opacity: 0.55; animation: bs-shade 3.2s linear infinite; }
+.bs-waiting .bs-pad { opacity: 1; transform: translateZ(calc(var(--bs-btn-h) - var(--bs-travel) + 2px)); animation: bs-pad 3.2s linear infinite; will-change: transform; }
+.bs-waiting .bs-led-2 { opacity: 1; animation: bs-led-a 3.2s linear infinite; }
+.bs-waiting .bs-led-3 { opacity: 1; animation: bs-led-b 3.2s linear infinite; }
+
+@keyframes bs-float { 50% { transform: translate3d(0, -10px, 0); } }
+@keyframes bs-floor { 50% { transform: scale(0.92); opacity: 0.75; } }
+@keyframes bs-sway {
+  from { transform: rotateX(56deg) rotateZ(-40deg); }
+  to { transform: rotateX(54deg) rotateZ(-31deg); }
+}
+@keyframes bs-breathe {
+  from { opacity: 0.35; transform: translateZ(0.3px) scale(0.96); }
+  to { opacity: 0.75; transform: translateZ(0.3px) scale(1.04); }
+}
+@keyframes bs-hint {
+  0% { opacity: 0.6; transform: translateZ(0.9px) scale(1); }
+  70%, 100% { opacity: 0; transform: translateZ(0.9px) scale(1.7); }
+}
+
+/* 3.2 s press loop: approach 0–24%, press 24–34%, hold to 58%, release to 70%, rest. */
+@keyframes bs-pad {
+  0% { opacity: 0; transform: translateZ(170px) scale(1.12); animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1); }
+  12% { opacity: 1; }
+  24% { opacity: 1; transform: translateZ(calc(var(--bs-btn-h) + 2px)) scale(1); animation-timing-function: var(--ease-in-out); }
+  34%, 58% { opacity: 1; transform: translateZ(calc(var(--bs-btn-h) - var(--bs-travel) + 2px)) scale(0.96); animation-timing-function: var(--ease-out); }
+  72% { opacity: 0.5; transform: translateZ(80px) scale(1.04); }
+  80%, 100% { opacity: 0; transform: translateZ(120px) scale(1.1); }
+}
+@keyframes bs-press {
+  0%, 24% { transform: translateZ(0); animation-timing-function: var(--ease-in-out); }
+  34%, 58% { transform: translateZ(calc(var(--bs-travel) * -1)); animation-timing-function: var(--ease-out); }
+  64% { transform: translateZ(2.5px); animation-timing-function: var(--ease-in-out); }
+  70%, 100% { transform: translateZ(0); }
+}
+@keyframes bs-shade {
+  0% { opacity: 0; transform: scale(1.5); }
+  24% { opacity: 0.4; transform: scale(0.85); }
+  34%, 58% { opacity: 0.55; transform: scale(0.8); }
+  70%, 100% { opacity: 0; transform: scale(1.3); }
+}
+@keyframes bs-ring {
+  0% { opacity: 0.7; }
+  10%, 31% { opacity: 0.3; }
+  35%, 62% { opacity: 1; }
+  92%, 100% { opacity: 0.7; }
+}
+@keyframes bs-halo {
+  0% { opacity: 0.4; transform: translateZ(0.3px) scale(1); }
+  10%, 31% { opacity: 0.15; transform: translateZ(0.3px) scale(0.96); animation-timing-function: var(--ease-out); }
+  37% { opacity: 1; transform: translateZ(0.3px) scale(1.08); }
+  62% { opacity: 0.9; transform: translateZ(0.3px) scale(1.04); }
+  92%, 100% { opacity: 0.4; transform: translateZ(0.3px) scale(1); }
+}
+@keyframes bs-ripple {
+  0%, 34% { opacity: 0; transform: translateZ(0.9px) scale(1); }
+  35% { opacity: 0.9; transform: translateZ(0.9px) scale(1); animation-timing-function: var(--ease-out); }
+  76%, 100% { opacity: 0; transform: translateZ(0.9px) scale(var(--bs-ripple-k)); }
+}
+@keyframes bs-led-a {
+  0%, 38% { opacity: var(--bs-led-off); }
+  42%, 80% { opacity: 1; }
+  92%, 100% { opacity: var(--bs-led-off); }
+}
+@keyframes bs-led-b {
+  0%, 46% { opacity: var(--bs-led-off); }
+  50%, 80% { opacity: 1; }
+  92%, 100% { opacity: var(--bs-led-off); }
+}
+
+/* Reduced motion: no loops; the base values above are the static poses. */
+.calm .bs *, .calm .bs *::after { animation: none; }
+/* Hidden app: pause the loops (every animation here loops). */
+.asleep .bs *, .asleep .bs *::after { animation-play-state: paused; }

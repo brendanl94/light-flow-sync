@@ -1,0 +1,194 @@
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using Tizen.Applications;
+using LightFlowSync.Core;
+using LightFlowSync.Panel;
+
+namespace HueSyncProbe
+{
+    /// <summary>Capture and Hue streaming share this process; no host is needed.</summary>
+    class ServiceApp : ServiceApplication
+    {
+        // The launcher ships in the same package, so its id follows the package id even
+        // when an installer renames the package.
+        private string _uiAppId;
+        private string UiAppId { get { return _uiAppId ?? (_uiAppId = ApplicationInfo.PackageId + ".ui"); } }
+        private readonly CancellationTokenSource _stop = new CancellationTokenSource();
+        private volatile NativeRuntime _runtime;
+        private PairingController _pairing;
+        private readonly object _runtimeGate = new object();
+        private NativeSyncService Sync { get { return _runtime?.Sync; } }
+        private string _startupError = "";
+        private volatile string _lastStats = "";
+        private static readonly Stopwatch StartupWatch = new Stopwatch();
+        private volatile string _loadTiming = "";
+        private int _areaRefresh;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            Log("Native Hue service " + PanelProtocol.Version + ": loading settings.");
+#if CAPTURE_MEASUREMENT
+            Log(CaptureMeasurement.Label + ": diagnostic capture accounting is compiled in. Not a release build.");
+#endif
+            string stage = "creating settings store";
+            try
+            {
+                stage = "starting on-TV setup";
+                _pairing = new PairingController(new PreferenceConfiguration().Store,
+                    new HuePairingNetwork(), StartRuntime, StopRuntime);
+                _loadTiming = "Service load " + StartupWatch.Elapsed.TotalSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s";
+                Log("Startup " + _loadTiming);
+            }
+            catch (ConfigurationException ex) { _startupError = ex.Message; Log(_startupError); }
+            catch (Exception ex)
+            {
+                _startupError = StartupDiagnostics.Describe(ex, stage,
+                    AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName()).ToArray());
+                Log(_startupError);
+            }
+        }
+
+        private void Log(string message)
+        {
+            if (message.StartsWith("sent=", StringComparison.Ordinal)) _lastStats = message;
+            Tizen.Log.Info("LightFlowSync", message);
+        }
+
+        protected override void OnAppControlReceived(AppControlReceivedEventArgs e)
+        {
+            base.OnAppControlReceived(e);
+            ReceivedAppControl request = e.ReceivedAppControl;
+            // Only the bundled panel controls the stream. No LAN control
+            // endpoint and no credential-bearing AppControl messages exist.
+            string error = "";
+            try
+            {
+                if (request.CallerApplicationId != UiAppId)
+                    error = "The Hue service did not recognize its control panel. Restart the TV and reopen Light Flow Sync.";
+                else
+                {
+                    // No release check: the TV makes no request except to the bridge.
+                    request.ExtraData.TryGet("setup_context", out string context);
+                    if (_pairing != null && context == _pairing.Status.Context)
+                    {
+                        if (request.ExtraData.TryGet("setup_cancel", out string cancel) && cancel == "true") _pairing.Cancel();
+                        if (request.ExtraData.TryGet("setup_action", out string action))
+                        {
+                            request.ExtraData.TryGet("setup_request", out string id);
+                            request.ExtraData.TryGet("setup_value", out string value);
+                            _pairing.Request(id, context, action, value);
+                        }
+                        // Old Room/Start packets cannot cross a reset or execute
+                        // while a reset worker is releasing the previous bridge.
+                        if (_pairing.AllowsControls(context))
+                        {
+                            var sync = Sync;
+                            if (request.ExtraData.TryGet("hold_seconds", out string hold)
+                                && double.TryParse(hold, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds))
+                                sync?.Hold(seconds);
+                            if (request.ExtraData.TryGet("enabled", out string enabled))
+                            {
+                                if (enabled != "true" && enabled != "false") throw new ArgumentException();
+                                sync?.SetEnabled(enabled == "true");
+                            }
+                            if (request.ExtraData.TryGet("colour_mode", out string mode)) sync?.SetColourMode(mode);
+                            if (request.ExtraData.TryGet("response_mode", out string response)) sync?.SetResponseMode(response);
+                            if (request.ExtraData.TryGet("brightness", out string brightness)) sync?.SetBrightness(brightness);
+                            // Sent only while the menu's brightness picker is open. A request
+                            // without it, including the close request, ends the preview.
+                            request.ExtraData.TryGet("brightness_preview", out string preview);
+                            sync?.PreviewBrightness(string.IsNullOrEmpty(preview) ? null : preview);
+                            if (request.ExtraData.TryGet("areas_refresh", out string refresh) && refresh == "true") RefreshAreas();
+                            if (request.ExtraData.TryGet("area_id", out string area)) sync?.SelectArea(area);
+                        }
+                    }
+                }
+            }
+            catch (ConfigurationException ex) { error = ex.Message; }
+            catch (Exception ex)
+            {
+                error = "Could not apply the control request (" + ex.GetType().Name + ").";
+                Log(error);
+            }
+            // Reply once. A transport failure must not throw out of the Tizen
+            // event handler or recursively retry the same broken reply.
+            try { Reply(request, error); }
+            catch (Exception ex) { Log("Could not reply to the panel (" + ex.GetType().Name + ")."); }
+        }
+
+        private void Reply(ReceivedAppControl request, string error)
+        {
+            if (!request.IsReplyRequest) return;
+            var reply = new AppControl();
+            var setup = _pairing?.Status;
+            var runtime = _runtime;
+            var sync = runtime?.Sync;
+            string effectiveError = error != "" ? error : _startupError != "" ? _startupError : sync?.Error;
+            string sampler = Sampler.SamplerReport, edge = Sampler.CaptureEdgeReport;
+            PanelProtocol.WriteStatus((key, value) => reply.ExtraData.Add(key, value),
+                sync != null && sync.Control.Enabled, sync != null && sync.Receiving,
+                error != "" || _startupError != "" ? "error" : sync?.State ?? "setup", sync?.AreaName,
+                _lastStats, sync?.SettingsWarning, effectiveError,
+                _loadTiming + (runtime == null ? "" : "; " + runtime.CaptureTiming)
+                    + (string.IsNullOrEmpty(sync?.StartupReport) ? "" : "\n" + sync.StartupReport)
+                    + (edge.Length == 0 ? "" : "\n" + edge)
+                    + (sampler.Length == 0 ? "" : "\n" + sampler), sync?.ShutdownReport,
+                sync?.Control.ColourMode, sync?.AreaId, sync?.AreasJson, sync?.AreasError,
+                Volatile.Read(ref _areaRefresh) != 0, sync?.Control.ResponseMode
+#if CAPTURE_MEASUREMENT
+                , capture: runtime?.CaptureReport
+#endif
+                , lightColours: sync?.LightColours, captureProblem: runtime?.CaptureHealth.Status,
+                brightness: sync?.Control.Brightness);
+            if (setup != null)
+                PanelProtocol.WriteSetup((key, value) => reply.ExtraData.Add(key, value), setup);
+            request.ReplyToLaunchRequest(reply, AppControlReplyResult.Succeeded);
+        }
+
+        private void StartRuntime(SyncConfiguration configuration, Action<SyncConfiguration> save)
+        {
+            lock (_runtimeGate)
+            {
+                _stop.Token.ThrowIfCancellationRequested();
+                if (_runtime != null) throw new ConfigurationException("The previous sync is still stopping. Try reset again.");
+                _lastStats = "";
+                _runtime = new NativeRuntime(configuration, save, Log);
+            }
+        }
+
+        private bool StopRuntime()
+        {
+            lock (_runtimeGate)
+            {
+                if (_runtime == null) return true;
+                if (!_runtime.Stop()) return false;
+                _runtime = null; _lastStats = "";
+                return true;
+            }
+        }
+
+        private void RefreshAreas()
+        {
+            var runtime = _runtime;
+            if (runtime == null || Interlocked.CompareExchange(ref _areaRefresh, 1, 0) != 0) return;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { runtime.Sync.RefreshAreas(runtime.Token); }
+                finally { Interlocked.Exchange(ref _areaRefresh, 0); }
+            });
+        }
+
+        protected override void OnTerminate()
+        {
+            _stop.Cancel(); _pairing?.Cancel();
+            lock (_runtimeGate) _runtime?.Stop(false);
+            base.OnTerminate();
+        }
+
+        static void Main(string[] args) { StartupWatch.Start(); new ServiceApp().Run(args); }
+    }
+}

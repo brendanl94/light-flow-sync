@@ -1,0 +1,108 @@
+/* Design tokens. Every size, colour and timing in the launcher comes from here. */
+
+@font-face { font-family: 'Sora'; font-weight: 500; font-display: block; src: url('./fonts/Sora-Medium.ttf') format('truetype'); }
+@font-face { font-family: 'Sora'; font-weight: 600; font-display: block; src: url('./fonts/Sora-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 400; font-display: block; src: url('./fonts/InstrumentSans-Regular.ttf') format('truetype'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 500; font-display: block; src: url('./fonts/InstrumentSans-Medium.ttf') format('truetype'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 600; font-display: block; src: url('./fonts/InstrumentSans-SemiBold.ttf') format('truetype'); }
+
+:root {
+  /* Type: read from a sofa, so nothing below 22 px and body at 28 px. */
+  --font-display: 'Sora', system-ui, sans-serif;
+  --font-body: 'Instrument Sans', system-ui, sans-serif;
+  --t-caption: 22px;
+  --t-label: 24px;
+  --t-body: 28px;
+  --t-lead: 32px;
+  --t-title: 44px;
+  --t-headline: 60px;
+  --t-display: 80px;
+
+  /* Space: one 8 px scale. */
+  --s-1: 8px;
+  --s-2: 16px;
+  --s-3: 24px;
+  --s-4: 32px;
+  --s-5: 48px;
+  --s-6: 64px;
+  --s-7: 96px;
+
+  /* 5% safe margins on a 1920×1080 canvas. */
+  --safe-x: 96px;
+  --safe-y: 54px;
+
+  /* Colour: near-black navy, four lights from the app icon. */
+  --bg: #05060b;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-strong: rgba(255, 255, 255, 0.11);
+  --line: rgba(255, 255, 255, 0.13);
+  --text: #f4f6fb;
+  --muted: #aab1c3;
+  --faint: #737b8f;
+  --ink: #0b0710;
+  --amber: #ffb054;
+  --pink: #ff4fa3;
+  --cyan: #35d6ff;
+  --violet: #9a6bff;
+  --good: #5fe3a1;
+  --warn: #ffc15e;
+  --bad: #ff8585;
+  --brand: linear-gradient(100deg, var(--amber) 0%, var(--pink) 52%, var(--violet) 100%);
+
+  /* Things that differ between the dark and the light theme. */
+  --ring: #fff;
+  --ring-shadow: 0 0 0 1px rgba(5, 6, 11, 0.6), 0 0 54px rgba(140, 170, 255, 0.55), 0 22px 60px rgba(0, 0, 0, 0.55);
+  --track: rgba(255, 255, 255, 0.22);
+  --danger-text: #ffd0d0;
+  --ambient:
+    radial-gradient(ellipse at 50% 42%, transparent 0%, rgba(5, 6, 11, 0.4) 62%, rgba(5, 6, 11, 0.86) 100%),
+    radial-gradient(circle 520px at 250px 110px, rgba(255, 176, 84, 0.36), transparent),
+    radial-gradient(circle 500px at 1740px 260px, rgba(255, 79, 163, 0.34), transparent),
+    radial-gradient(circle 520px at 1580px 1070px, rgba(53, 214, 255, 0.34), transparent),
+    radial-gradient(circle 500px at 300px 1150px, rgba(154, 107, 255, 0.34), transparent);
+
+  --r-s: 14px;
+  --r-m: 24px;
+  --r-l: 36px;
+  --r-pill: 999px;
+
+  /* Motion: transform and opacity only, 150 to 300 ms. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --d-fast: 150ms;
+  --d-base: 220ms;
+  --d-slow: 300ms;
+}
+
+/* Light theme: the same palette on a pale ground, with status colours dark enough to read. */
+.theme-light {
+  --bg: #f2f3f8;
+  --surface: rgba(16, 22, 48, 0.055);
+  --surface-strong: rgba(16, 22, 48, 0.1);
+  --line: rgba(16, 22, 48, 0.16);
+  --text: #10131c;
+  --muted: #474f63;
+  --faint: #6f778b;
+  --good: #0b7a4b;
+  --warn: #8a5a00;
+  --bad: #c22f2f;
+  --ring: #10131c;
+  --ring-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8), 0 0 48px rgba(88, 104, 255, 0.34), 0 22px 60px rgba(24, 32, 72, 0.22);
+  --track: rgba(16, 22, 48, 0.18);
+  --danger-text: #a82020;
+  --ambient:
+    radial-gradient(ellipse at 50% 42%, transparent 0%, rgba(242, 243, 248, 0.3) 62%, rgba(242, 243, 248, 0.78) 100%),
+    radial-gradient(circle 520px at 250px 110px, rgba(255, 176, 84, 0.42), transparent),
+    radial-gradient(circle 500px at 1740px 260px, rgba(255, 79, 163, 0.3), transparent),
+    radial-gradient(circle 520px at 1580px 1070px, rgba(53, 214, 255, 0.36), transparent),
+    radial-gradient(circle 500px at 300px 1150px, rgba(154, 107, 255, 0.32), transparent);
+}
+
+/* The light map is a picture of a wall at night, so it keeps the dark palette. */
+.theme-light .room {
+  --text: #f4f6fb;
+  --muted: #aab1c3;
+  --faint: #737b8f;
+  --line: rgba(255, 255, 255, 0.13);
+  background: #0c0e18;
+}

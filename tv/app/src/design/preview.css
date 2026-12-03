@@ -1,0 +1,61 @@
+/* Setting preview: a TV on a wall. All still images; only opacity changes. */
+
+.pv { position: relative; z-index: 0; width: 640px; height: 320px; margin-top: var(--s-3); }
+
+.pv-glows { position: absolute; inset: -110px -100px -90px; transition: opacity var(--d-slow) var(--ease-out); }
+.pv-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+  transition: opacity var(--d-slow) var(--ease-out);
+  background:
+    radial-gradient(ellipse 225px 200px at 28% 52%, var(--l), transparent),
+    radial-gradient(ellipse 300px 140px at 50% 29%, var(--t), transparent),
+    radial-gradient(ellipse 225px 200px at 72% 52%, var(--r), transparent);
+}
+.pv-glow.on { opacity: 1; }
+
+/* Dominant takes the strongest colour near each edge; average blends what is there. */
+.pv-glow.a-dominant { --l: #ff8a2a; --t: #c2327f; --r: #12b8e0; }
+.pv-glow.a-average { --l: #a8644f; --t: #6a3a66; --r: #2f6f96; }
+.pv-glow.b-dominant { --l: #22c55e; --t: #2f9e58; --r: #f2d21a; }
+.pv-glow.b-average { --l: #3d7a50; --t: #2c5a3c; --r: #8c8a3a; }
+
+/* Response: how the light catches up after a cut. Slowed down so the eye can tell. */
+.pv[data-response='output-clocked'] .pv-glow { transition: opacity 520ms var(--ease-in-out); }
+.pv[data-response='fast'] .pv-glow { transition: opacity 220ms var(--ease-out); }
+.pv[data-response='direct'] .pv-glow { transition: none; }
+.pv[data-response='current'] .pv-glow { transition: opacity 520ms steps(4, end); }
+
+.pv-tv {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 368px;
+  height: 207px;
+  margin: -104px 0 0 -184px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+  box-shadow: 0 0 0 3px #0b0d18, 0 0 0 4px rgba(255, 255, 255, 0.16), 0 26px 54px rgba(0, 0, 0, 0.55);
+}
+.pv-picture { position: absolute; inset: 0; }
+.pv-picture.a {
+  background:
+    radial-gradient(circle 120px at 20% 62%, rgba(255, 214, 140, 0.85), transparent),
+    linear-gradient(105deg, #ff8a2a 0%, #c2327f 36%, #1a1f5c 66%, #12b8e0 100%);
+}
+.pv-picture.b {
+  opacity: 0;
+  background:
+    radial-gradient(circle 130px at 82% 40%, rgba(255, 244, 170, 0.8), transparent),
+    linear-gradient(105deg, #22c55e 0%, #0d3a22 44%, #14301f 60%, #f2d21a 100%);
+}
+.pv-picture.b.on { opacity: 1; }
+
+/* The glow sits behind the words beside it. */
+.split-text > :not(.pv) { position: relative; z-index: 1; }
+
+/* Light theme: light only shows on a dark wall, so the preview keeps its own dark room. */
+.theme-light .pv { border-radius: var(--r-m); overflow: hidden; background: #0c0e18; box-shadow: 0 18px 44px rgba(16, 19, 28, 0.18); }

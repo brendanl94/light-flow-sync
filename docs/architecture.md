@@ -1,0 +1,254 @@
+# Architecture
+
+How Light Flow Sync is put together, and why.
+
+**On this page:** [Goals](#goals) · [At a glance](#at-a-glance) ·
+[Components](#components) · [A session, step by step](#a-session-step-by-step) ·
+[Capture](#capture) · [Launcher and service](#launcher-and-service) ·
+[Trust and secrets](#trust-and-secrets) · [When things go wrong](#when-things-go-wrong)
+
+## Goals
+
+| Goal | What it means in practice |
+| --- | --- |
+| **The TV does everything** | No computer, sync box or cloud service runs during playback |
+| **Every source works** | HDMI inputs and protected video included |
+| **Secrets stay put** | Pairing keys never leave the device that created them |
+| **Lights come back** | Stopping always leaves the lights as they were found |
+
+## At a glance
+
+```mermaid
+flowchart LR
+  subgraph TV["Samsung TV"]
+    direction TB
+    L["<b>Launcher</b><br/>web app, driven by the remote"]
+    S["<b>Service</b><br/>.NET, keeps running in the background"]
+    V["<b>Video processor</b><br/>colour sampler"]
+    L <-->|"commands and status"| S
+    V -->|"colours at the screen edges"| S
+  end
+  B["<b>Hue Bridge</b>"]
+  H["Lights"]
+  S -->|"HTTPS 443<br/>pair, start, stop"| B
+  S -->|"DTLS, UDP 2100<br/>25 frames a second"| B
+  B --> H
+```
+
+The launcher is only a remote control for the service. Close it and the lights keep
+following the picture.
+
+## Components
+
+| Component | Runs on | Role | State |
+| --- | --- | --- | --- |
+| **Launcher** (`tv/app`) | TV, web runtime | Setup, start and stop, settings, diagnostics. React and TypeScript, driven by the remote | Built, runs on a TV |
+| **Service** (`tv/service`) | TV, .NET | Capture, mapping, bridge session. Keeps running when the launcher closes | Built, runs on a TV |
+| **Core** (`tv/core`) | TV and host tests | Portable logic with no TV dependencies: mapping, colour, protocol, pairing, trust | Built, tested |
+| **Bridge probe** (`tools/bridge-probe`) | Computer | Runs the bridge-side steps without a TV | Done |
+
+The launcher and the service ship in one hybrid package and share a package id, so one
+install and one signature cover both. The service and core include MIT-licensed
+third-party code; the notices are in
+[`tv/THIRD_PARTY_NOTICES.md`](../tv/THIRD_PARTY_NOTICES.md).
+
+## A session, step by step
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant S as Service on the TV
+  participant B as Hue Bridge
+  participant H as Lights
+
+  rect rgba(127, 127, 127, 0.12)
+    Note over S,B: Once, during setup
+    S->>B: Discover (mDNS)
+    S->>B: Read the certificate
+    Note over S: Certificate must name the bridge id.<br/>Its fingerprint is pinned
+    S->>B: Pair, after the link button is pressed
+    B-->>S: Application key and stream key
+    S->>B: Read the entertainment areas
+  end
+
+  rect rgba(127, 127, 127, 0.12)
+    Note over S,H: Every time sync starts
+    S->>B: Save the lights' state, then start the area
+    S->>B: Open DTLS on UDP 2100
+    loop 25 times a second
+      Note over S: Sample the screen edges,<br/>map to channels, smooth
+      S->>B: HueStream frame
+      B->>H: Colours
+    end
+    S->>B: Close DTLS, stop the area
+    S->>B: Restore the saved state
+  end
+```
+
+| Step | Detail |
+| --- | --- |
+| **Discover** | mDNS `_hue._tcp.local`. The engine also accepts a typed address; the launcher does not offer that yet |
+| **Trust** | The bridge certificate's subject CN must equal the bridge id. Its SHA-256 fingerprint is pinned at pairing; a later change fails closed |
+| **Pair** | Link button, then `POST /api` with `generateclientkey`. The bridge returns an application key and a stream key |
+| **Area** | `GET /clip/v2/resource/entertainment_configuration` gives each channel's id and position |
+| **Start** | The lights' state is saved, then `PUT …/entertainment_configuration/<id>` with `{"action":"start"}` |
+| **Connect** | DTLS 1.2, `TLS_PSK_WITH_AES_128_GCM_SHA256`, UDP 2100. Identity is the application key, the key is the stream key |
+| **Capture** | Point a sampler slot at a screen position, wait for it to settle, read the block's mean RGB |
+| **Map** | Edge samples are fitted to the area's channels by position, then smoothed and scaled |
+| **Send** | HueStream v2 frames at 25 Hz |
+| **Stop** | Close DTLS, `{"action":"stop"}`, restore the saved state |
+
+<details>
+<summary><b>HueStream v2 frame layout</b></summary>
+
+<br>
+
+Big-endian. A 52-byte header, then 7 bytes per channel, at most 20 channels.
+
+| Bytes | Field |
+| --- | --- |
+| 9 | `HueStream` |
+| 2 | Version, `02 00` |
+| 1 | Sequence number |
+| 2 | Reserved |
+| 1 | Colour space, `00` for RGB |
+| 1 | Reserved |
+| 36 | Entertainment area id |
+| 7 × n | Channel id, then red, green and blue as 16-bit values |
+
+</details>
+
+## Capture
+
+The video processor exposes a colour sampler through `libvideoenhance.so`:
+
+| Function | Purpose |
+| --- | --- |
+| `ppi_ve_get_rgb_measure_condition` | Number of slots, block size, picture size and settle time |
+| `ppi_ve_set_rgb_measure_position` | Point a slot at a position |
+| `ppi_ve_get_rgb_measure_pixel` | Read the block's mean RGB, 10 bits per channel |
+
+Published measurements from TVs of this generation show two slots, 16×16 pixel blocks
+and a settle time of 20 to 40 ms. A ring of edge points is therefore read a pair at a
+time, and one pass takes on the order of 100 to 250 ms.
+
+```mermaid
+flowchart LR
+  subgraph slow["Capture loop: one pass takes 100 to 250 ms"]
+    direction LR
+    A["Point two slots<br/>at the next edge points"] --> W["Wait for them<br/>to settle"] --> R["Read<br/>mean RGB"] --> A
+  end
+  subgraph fast["Sender loop: every 40 ms"]
+    direction LR
+    I["Interpolate between<br/>the last captures"] --> F["Send a frame<br/>to the bridge"] --> I
+  end
+  R -.->|"latest colours"| I
+```
+
+The sender does not wait for the capture: it runs on its own 25 Hz clock and
+interpolates between captures.
+
+What this means for the design:
+
+- **Fewer sample points mean faster updates.** Points are placed only where the area has
+  lights, so an area with nothing along the bottom edge skips that edge.
+- **Low-latency picture modes need a longer settle time**, or readings repeat and the
+  lights flicker.
+- **Protected video works**, because the sampler sees the picture after decoding.
+
+## Launcher and service
+
+The launcher holds no bridge state. It sends commands and renders the status the
+service reports, as string key and value pairs.
+
+| Direction | Examples |
+| --- | --- |
+| Launcher → service | Enable or disable sync, choose area, colour style, brightness, response mode, pairing actions |
+| Service → launcher | Sync state, active area, capture health and timings, light colours for the preview, pairing stage, warnings and errors |
+
+The transport is an application-control request with a reply. The launcher sends a
+request to the service's app id with the command as extra data, and the reply carries
+the full status. The service answers only its own launcher: the caller's app id must be
+`<package id>.ui`. Keys and values are defined in `tv/shared/PanelProtocol.cs`.
+
+Measured on a 2024 TV (Tizen 9.0, Chromium 120):
+
+| Request | Time |
+| --- | --- |
+| First request | About 2.5 s, because it starts the service |
+| Later requests | 20 to 65 ms |
+| Polling four times a second | The launcher stays at 60 frames a second |
+
+The launcher therefore polls, and shows a starting state until the first reply.
+
+### The menu holds the lights
+
+While the launcher is open, the picture the service would read is the menu itself. So
+the launcher asks the service to hold (`hold_seconds`): the lights stay still and no new
+session begins until the hold ends.
+
+```mermaid
+sequenceDiagram
+  actor V as Viewer
+  participant L as Launcher
+  participant S as Service
+  participant B as Hue Bridge
+
+  Note over L,S: Menu open. The launcher polls and keeps the hold alive
+  V->>L: Start sync
+  L->>S: Power on and end the hold, in one request
+  alt Accepted: enabled, no error, no warning
+    S-->>L: Status
+    L-->>V: Menu closes
+    S->>B: Start the area and stream
+  else Not confirmed within 4 seconds
+    L-->>V: Shows the reason
+    L->>S: Hold resumes
+  end
+```
+
+The hold is also dropped at once when the launcher is hidden, and an unfinished setup is
+cancelled when it closes.
+
+### Launcher rendering budget
+
+A TV is far slower than a computer, so effects are measured on the TV.
+
+| Measured on the same TV | Result |
+| --- | --- |
+| Full-screen WebGL 2 shader | 3 to 4 frames a second |
+| CSS on `transform` and `opacity`, small elements | 60 frames a second |
+| The 3D bridge in setup (CSS 3D transforms) | 60 frames a second |
+
+So the launcher has no canvas effects, and the background is painted once and does not
+move.
+
+> [!TIP]
+> When reading frame rates from a TV, look at the spacing of slow frames as well as the
+> count. This TV showed 50 frames a second with one slow frame in every five whenever
+> anything animated, at any load: that is the display's own beat, not a slow launcher.
+> Irregular slow frames are the ones to fix.
+
+## Trust and secrets
+
+- **Keys stay on the TV.** The application key and stream key are created on the device
+  that pairs and stay in its private storage. They are never logged, shown or sent
+  anywhere but the bridge.
+- **A bridge is identified by its id.** Before any authenticated request, the
+  certificate must name that id and match the pinned fingerprint.
+- **Packages carry no credentials.** Each TV pairs for itself.
+
+> [!IMPORTANT]
+> Certificate renewal on a bridge is treated as a failure that needs pairing again.
+> Relaxing this would mean validating against the bridge root certificate, not accepting
+> any certificate with the right name.
+
+## When things go wrong
+
+| Situation | Behaviour |
+| --- | --- |
+| Area already streaming from another client | Do not start; report it |
+| Capture stalls or returns errors | Fade the lights rather than hold a stale colour; report capture health |
+| Bridge unreachable during a session | Retry with backoff; restore the lights when the session ends |
+| Certificate does not match | Stop before sending; ask for pairing again |
+| Launcher closed | Service continues; reopening shows live state |

@@ -1,0 +1,244 @@
+<div align="center">
+
+<img src="tv/service/shared/res/light-flow-sync.png" alt="Light Flow Sync icon: a TV with colour glowing around it" width="112">
+
+<h1>Light Flow Sync</h1>
+
+<p><b>Philips Hue lights that follow the picture on a Samsung TV.</b><br>
+An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.</p>
+
+<p>
+<img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-f59e0b">
+<img alt="Runs on Tizen 9" src="https://img.shields.io/badge/Tizen-9.0-1428a0">
+<img alt="Hue Entertainment API" src="https://img.shields.io/badge/Hue-Entertainment%20API-7c3aed">
+<img alt="Engine license: MIT" src="https://img.shields.io/badge/engine-MIT-22c55e">
+</p>
+
+<p>
+<a href="#how-it-works">How it works</a> ·
+<a href="#how-to-use">How to use</a> ·
+<a href="#install-on-a-tv">Install</a> ·
+<a href="#build-from-source">Build</a> ·
+<a href="docs/architecture.md">Architecture</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/home-syncing-light.jpg">
+  <img src="docs/images/home-syncing.jpg" alt="The launcher on the TV while sync is on: a map of the room with the colours being sent to each light, and tiles for Area, Colour, Response, Brightness and Help" width="880">
+</picture>
+
+</div>
+
+> [!NOTE]
+> **Early development.** The engine and the launcher build into one installable package,
+> and it has run on one 2024 TV. Expect rough edges.
+
+## How it works
+
+The TV measures its own picture and streams the colours to a Hue Bridge over your home
+network. Nothing leaves your home.
+
+```mermaid
+flowchart LR
+  subgraph TV["On your Samsung TV"]
+    direction LR
+    C["<b>1. Capture</b><br/>The video processor reports<br/>the colours at the screen edges"]
+    M["<b>2. Map</b><br/>Each colour is matched<br/>to a light by its position"]
+    C --> M
+  end
+  M -->|"<b>3. Stream</b><br/>25 times a second"| B["<b>Hue Bridge</b>"]
+  B --> L["<b>Your lights</b>"]
+```
+
+| Step | What happens |
+| --- | --- |
+| **1. Capture** | Recent Samsung TVs can report the average colour of small blocks of the picture straight from the video processor. This works for every source, including HDMI inputs and protected streaming video |
+| **2. Map** | Samples around the screen edge are matched to the channels of a Hue entertainment area by position, then shaped by your Colour, Response and Brightness settings |
+| **3. Stream** | Colours go to the bridge with the Hue Entertainment API: DTLS 1.2 with a pre-shared key, HueStream v2 frames, 25 times a second |
+
+> [!TIP]
+> **Want the full picture?** [docs/architecture.md](docs/architecture.md) has the diagrams:
+> [the parts and how they talk](docs/architecture.md#at-a-glance),
+> [a session step by step](docs/architecture.md#a-session-step-by-step),
+> [what happens when you press Start](docs/architecture.md#the-menu-holds-the-lights) and
+> [how pairing keys are protected](docs/architecture.md#trust-and-secrets).
+
+## How to use
+
+You drive the app with the TV remote: the arrows move, **OK** selects, **Back** goes back
+or closes.
+
+### 1. Set up once
+
+Choose **Find my bridge**, pick your bridge from the list, choose **Pair**, and press the
+round button on top of the bridge when the screen asks. Then pick the entertainment area
+around the TV.
+
+<img src="docs/images/setup-link-button.jpg" alt="Setup, Link step: the screen asks you to press the button on the bridge, next to a 3D drawing of the bridge" width="720">
+
+### 2. Choose how it looks
+
+| Setting | What it changes |
+| --- | --- |
+| **Area** | Which entertainment area follows the TV |
+| **Colour** | Average is calm, Dominant is bolder |
+| **Response** | How quickly the lights react |
+| **Brightness** | How far dark scenes are lifted |
+
+Moving through the options shows a preview. Nothing is saved until you press **OK**, and
+**Back** leaves the setting as it was. While sync is running, the Brightness screen shows
+each level on your lights.
+
+<img src="docs/images/settings-brightness.jpg" alt="Brightness picker with a live preview of the highlighted level" width="720">
+
+### 3. Start sync
+
+Choose **Start sync**. When the TV confirms, the menu closes and the lights follow the
+picture. Colours hold still while the menu is open.
+
+<img src="docs/images/home-idle.jpg" alt="Home screen when sync is off, with Start sync selected" width="720">
+
+### 4. Stop sync
+
+Open the app again and choose **Stop sync**. The lights return to how they were before.
+**Back to the picture** closes the menu and leaves sync running.
+
+### 5. Help
+
+| Item | What it does |
+| --- | --- |
+| **Diagnostics** | Connection, capture and engine messages |
+| **Appearance** | Auto, Light or Dark. Auto is light from 07:00 to 19:00 |
+| **Reduce motion** | Screens change without animation |
+| **Reset pairing** | Forget the bridge and set up again. Your lights and the Hue app are not changed |
+
+<img src="docs/images/help.jpg" alt="Help screen with Diagnostics, Appearance, Reduce motion and Reset pairing" width="720">
+
+<sub>The pictures come from the launcher running in a browser against its built-in mock of
+the service, so the lights and area names are made up.</sub>
+
+## Install on a TV
+
+**You need**
+
+- A Samsung TV whose video processor exposes the colour sampler, with Developer Mode on.
+  The development target is a 2024 Q60D on Tizen 9.0.
+- A Hue Bridge with an entertainment area created in the Hue app. Tested with a Hue
+  Bridge Pro (`BSB003`).
+
+The package is sideloaded with
+[Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), a free installer for
+Samsung TVs in Developer Mode. It creates the signing certificate for your TV, signs the
+package and installs it, from its desktop app or from its command line:
+
+```bash
+apps2samsung-cli install dist/LightFlowSync-<version>.wgt --tv <ip>
+```
+
+> [!TIP]
+> The TV's debug port serves one client at a time. If the command line cannot reach the
+> TV, close the Apps2Samsung desktop app and try again.
+
+## Build from source
+
+| To build | You need |
+| --- | --- |
+| The package | .NET SDK 6.0.4xx (pinned in `global.json`), Node.js 20 or later, Python 3.9 or later |
+| The engine tests | The above, the packages in `hue/requirements-dev.txt`, and OpenSSL 3 on the `PATH` |
+| The bridge probe | Python 3.11 or later |
+
+### The package
+
+```bash
+tv/packaging/build.sh        # writes dist/LightFlowSync-<version>.wgt
+```
+
+The launcher also runs in a desktop browser against a built-in mock of the service; see
+[tv/app/README.md](tv/app/README.md).
+
+### The engine and its tests
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r hue/requirements-dev.txt
+export HUESYNC_PYTHON="$PWD/.venv/bin/python"
+dotnet test tv/core.tests/Core.Tests.csproj -c Release
+dotnet build tv/service/Service.csproj -c Release
+```
+
+The tests start a mock bridge with real HTTPS and DTLS on the loopback interface. They
+do not look for a bridge on the network and never touch real lights. More in
+[docs/development.md](docs/development.md).
+
+<details>
+<summary><b>Check your bridge from a computer, without a TV</b></summary>
+
+<br>
+
+```bash
+cd tools/bridge-probe
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python bridge_probe.py discover
+.venv/bin/python bridge_probe.py --host <ip> check
+.venv/bin/python bridge_probe.py --host <ip> --bridge-id <id> pair
+.venv/bin/python bridge_probe.py stream --area "<area name>" --seconds 10
+```
+
+`stream` saves the state of the lights, shows a ten-second test pattern, and restores
+them. Every command and safety check is described in
+[tools/bridge-probe/README.md](tools/bridge-probe/README.md).
+
+</details>
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| [`tv/app/`](tv/app) | The launcher: setup, start and stop, settings and diagnostics. React and TypeScript, driven by the remote |
+| [`tv/service/`](tv/service) | The background service on the TV: colour sampler, settings, bridge session |
+| [`tv/core/`](tv/core) | Portable engine: mapping, colour, HueStream, DTLS, pairing, bridge trust. No TV dependencies |
+| [`tv/shared/`](tv/shared) | The key and value protocol between the launcher and the service |
+| [`tv/core.tests/`](tv/core.tests) | Tests for the engine. They run on a computer |
+| [`tv/packaging/`](tv/packaging) | Builds the launcher and the service into one `.wgt` package |
+| [`hue/`](hue) | Python reference of the protocol. The tests use it as a mock bridge |
+| [`tools/bridge-probe/`](tools/bridge-probe) | Command-line check of a bridge's Entertainment API: pairing, areas, a test stream |
+| [`docs/architecture.md`](docs/architecture.md) | How the system is designed and why |
+| [`docs/development.md`](docs/development.md) | Toolchain, conventions and how to run things |
+| [`tv/THIRD_PARTY_NOTICES.md`](tv/THIRD_PARTY_NOTICES.md) | Third-party code in the engine and its licenses |
+
+## Configuration
+
+| Name | Used by | Meaning |
+| --- | --- | --- |
+| `HUE_BRIDGE_HOST` | bridge probe | Bridge address, instead of `--host` |
+| `HUE_BRIDGE_ID` | bridge probe | Bridge id, instead of `--bridge-id` |
+| `HUESYNC_PYTHON` | engine tests | Python that runs the mock bridge. Defaults to `python3` |
+
+> [!IMPORTANT]
+> Pairing credentials are written to a gitignored file with owner-only permissions. Never
+> commit credentials, signing certificates or device addresses.
+
+## Limitations
+
+- **Several colours a second, not one per frame.** The sampler reads two small blocks at
+  a time and needs tens of milliseconds per read. Smoothing fills the gaps.
+- **One app at a time.** Only one client can stream to an entertainment area. This app
+  and the official Hue Sync app must take turns.
+- **The sampler is not a public interface.** A TV firmware update could remove it.
+- **Sideloading only.** Installing needs Developer Mode and a signing certificate bound
+  to that TV.
+
+## Acknowledgements
+
+Third-party notices are in [tv/THIRD_PARTY_NOTICES.md](tv/THIRD_PARTY_NOTICES.md), and the
+license texts ship inside the package.
+
+| Project | License | What it gave this one |
+| --- | --- | --- |
+| [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) | MIT | Signs and installs packages on a TV in Developer Mode |
+| [tizen-os-ambilight](https://github.com/exzos28/tizen-os-ambilight) | MIT | Documents the sampler interface |
+| [hue-entertainment](https://pypi.org/project/hue-entertainment/) | Apache-2.0 | The Python client the bridge probe uses |
+
+---
+
+<sub>This project is not affiliated with or endorsed by Signify, Philips or Samsung.
+Philips Hue is a trademark of its owner.</sub>
