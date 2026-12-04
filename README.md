@@ -104,21 +104,25 @@ flowchart LR
 
 ### Install
 
-Download `LightFlowSync-<version>.wgt` from the [latest release](https://github.com/vinaybothra/light-flow-sync/releases/latest),
-or [build it yourself](#build-from-source). Then install it.
+Install it once with [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), a free
+installer for Samsung TVs. The [install guide](docs/install.md) walks through each step:
 
-The package is sideloaded with
-[Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), a free installer for
-Samsung TVs in Developer Mode. It creates the signing certificate for your TV, signs the
-package and installs it, from its desktop app or from its command line:
+1. Turn on Developer Mode on the TV, with your computer's IP address, and restart the TV.
+2. Get Apps2Samsung for Mac, Windows or Linux.
+3. With Apps2Samsung installed, use these two buttons. The first adds the signed Light Flow
+   Sync list (check the key fingerprint in the [guide](docs/install.md#3-add-the-light-flow-sync-list)
+   and approve it). The second opens Light Flow Sync's install sheet: pick your TV and choose
+   **Install**. The first time, you sign in to Samsung once so Apps2Samsung can make the
+   signing certificate for your TV.
 
-```bash
-apps2samsung-cli install dist/LightFlowSync-<version>.wgt --tv <ip>
-```
+<p>
+<a href="https://apps2samsung.com/source/?url=https%3A%2F%2Fvinaybothra.github.io%2Flight-flow-sync%2Frepository.json.signed"><img alt="Add the Light Flow Sync list to Apps2Samsung" src="https://img.shields.io/badge/1.%20Add%20the%20list-Apps2Samsung-0f9d58?style=for-the-badge"></a>
+<a href="https://apps2samsung.com/install/?app=LtFlowSync.ui"><img alt="Install Light Flow Sync with Apps2Samsung" src="https://img.shields.io/badge/2.%20Install-Light%20Flow%20Sync-7c3aed?style=for-the-badge"></a>
+</p>
 
-> [!TIP]
-> The TV's debug port serves one client at a time. If the command line cannot reach the
-> TV, close the Apps2Samsung desktop app and try again.
+Updates appear in Apps2Samsung next to the installed version. Packages are also on the
+[releases page](https://github.com/vinaybothra/light-flow-sync/releases), or you can
+[build one yourself](#build-from-source).
 
 ## How to use
 
@@ -325,8 +329,8 @@ them. Every command and safety check is described in
 - **One app at a time.** Only one client can stream to an entertainment area. When
   another app takes the lights, this one waits and starts again once they are free.
 - **The sampler is not a public interface.** A TV firmware update could remove it.
-- **Sideloading only.** Installing needs Developer Mode and a signing certificate bound
-  to that TV.
+- **Sideloading only.** Installing needs Developer Mode, a one-time Samsung sign-in, and a
+  signing certificate bound to that TV. Updates need Developer Mode on again.
 
 ## FAQ
 
@@ -446,7 +450,7 @@ issue helps decide which comes first.
 | Idea | What it would add |
 | --- | --- |
 | 📺 **More Samsung TVs** | Tested and tuned on more models and years, starting with 2022 to 2025 TVs. Each one has to be bought or borrowed |
-| 🧩 **Easier install** | A one-click installer for Mac and Windows, so turning on Developer Mode is the only step left |
+| 🧩 **One-click installer** | Our own installer for Mac and Windows that does every step for you. Today Apps2Samsung does the job in a few steps ([install guide](docs/install.md)) |
 | ⚡ **Smoother colours** | More readings a second on TVs that allow it, and better tuning for Game Mode |
 | 🌐 **Other TV brands** | Find out whether the same idea can work on LG (webOS) and Google TV |
 | 💡 **More than Hue** | Look at other lights, such as WLED strips |
@@ -467,7 +471,7 @@ license texts ship inside the package.
 
 | Project | License | What it gave this one |
 | --- | --- | --- |
-| [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) | MIT | Signs and installs packages on a TV in Developer Mode |
+| [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) | GPL-3.0 | Signs and installs packages on a TV in Developer Mode |
 | [tizen-os-ambilight](https://github.com/exzos28/tizen-os-ambilight) | MIT | Documents the sampler interface |
 | [hue-entertainment](https://pypi.org/project/hue-entertainment/) | Apache-2.0 | The Python client the bridge probe uses |
 
