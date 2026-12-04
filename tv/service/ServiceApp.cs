@@ -83,6 +83,12 @@ namespace HueSyncProbe
                             request.ExtraData.TryGet("setup_value", out string value);
                             _pairing.Request(id, context, action, value);
                         }
+                        // Finding lights: the running sync once set up, the setup while an area is chosen.
+                        if (request.ExtraData.TryGet("identify", out string find))
+                        {
+                            if (_pairing.AllowsControls(context)) Sync?.Identify(find);
+                            else _pairing.Identify(context, find);
+                        }
                         // Old Room/Start packets cannot cross a reset or execute
                         // while a reset worker is releasing the previous bridge.
                         if (_pairing.AllowsControls(context))
@@ -99,7 +105,26 @@ namespace HueSyncProbe
                             if (request.ExtraData.TryGet("colour_mode", out string mode)) sync?.SetColourMode(mode);
                             if (request.ExtraData.TryGet("response_mode", out string response)) sync?.SetResponseMode(response);
                             if (request.ExtraData.TryGet("brightness", out string brightness)) sync?.SetBrightness(brightness);
+                            // The scene first, so choosing "scene" never points at none.
+                            if (request.ExtraData.TryGet("tv_off_scene", out string scene)) sync?.SetTvOffScene(scene);
                             if (request.ExtraData.TryGet("when_tv_off", out string tvOff)) sync?.SetWhenTvOff(tvOff);
+                            if (request.ExtraData.TryGet("when_still", out string still)) sync?.SetWhenStill(still);
+                            if (request.ExtraData.TryGet("picture_shape", out string shape)) sync?.SetPictureShape(shape);
+                            if (request.ExtraData.TryGet("active_from", out string activeFrom)) sync?.SetActiveFrom(activeFrom);
+                            if (request.ExtraData.TryGet("night_from", out string nightFrom)) sync?.SetNightFrom(nightFrom);
+                            if (request.ExtraData.TryGet("dark_scenes", out string dark)) sync?.SetDarkScenes(dark);
+                            if (request.ExtraData.TryGet("flash_limit", out string flash)) sync?.SetFlashLimit(flash);
+                            if (request.ExtraData.TryGet("light_limit", out string limit)) sync?.SetLightLimit(limit);
+                            // Like the brightness preview: sent only while the light's picker is open.
+                            request.ExtraData.TryGet("light_limit_preview", out string limitPreview);
+                            sync?.PreviewLightLimit(limitPreview);
+#if SELF_TEST
+                            if (request.ExtraData.TryGet("clock_offset_minutes", out string offset)
+                                && double.TryParse(offset, NumberStyles.Float, CultureInfo.InvariantCulture, out double minutes))
+                                sync?.SetClockOffset(minutes);
+#endif
+                            if (request.ExtraData.TryGet("health_refresh", out string health) && health == "true") sync?.RefreshHealth();
+                            if (request.ExtraData.TryGet("scenes_refresh", out string scenes) && scenes == "true") sync?.RefreshScenes();
                             // Sent only while the menu's brightness picker is open. A request
                             // without it, including the close request, ends the preview.
                             request.ExtraData.TryGet("brightness_preview", out string preview);
@@ -145,7 +170,14 @@ namespace HueSyncProbe
                 , capture: runtime?.CaptureReport
 #endif
                 , lightColours: sync?.LightColours, captureProblem: runtime?.CaptureHealth.Status,
-                brightness: sync?.Control.Brightness, whenTvOff: sync?.WhenTvOff);
+                brightness: sync?.Control.Brightness, whenTvOff: sync?.WhenTvOff,
+                tvOffScene: sync?.TvOffScene, tvOffSceneName: sync?.TvOffSceneName, whenStill: sync?.WhenStill,
+                health: sync?.HealthJson, scenes: sync?.ScenesJson,
+                pictureShape: sync?.PictureShape, activeFrom: sync?.ActiveFrom, nightFrom: sync?.NightFrom,
+                darkScenes: sync?.DarkScenes, flashLimit: sync?.FlashLimit, lightLimits: sync?.LightLimitsJson,
+                sunsetKnown: sync != null && sync.SunsetRead ? sync.SunsetKnown : (bool?)null,
+                shapeDetected: sync != null && sync.PictureShape == Advanced.PictureShapes.Auto ? Sampler.ShapeDetected : null,
+                syncStarts: sync?.SyncStarts, nightActive: sync != null && sync.NightActive, latency: sync?.LatencyJson);
             if (setup != null)
                 PanelProtocol.WriteSetup((key, value) => reply.ExtraData.Add(key, value), setup);
             request.ReplyToLaunchRequest(reply, AppControlReplyResult.Succeeded);

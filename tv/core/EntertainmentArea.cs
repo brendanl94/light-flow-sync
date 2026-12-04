@@ -20,6 +20,12 @@ namespace LightFlowSync.Core
         /// </summary>
         [JsonProperty("fixtures", NullValueHandling = NullValueHandling.Ignore)] public int[][] Fixtures { get; }
 
+        /// <summary>
+        /// The entertainment service of each fixture, in the same order. Kept on
+        /// the TV only, so the menu can name a light by its index.
+        /// </summary>
+        [JsonIgnore] internal IReadOnlyList<string> Services { get; set; }
+
         /// <summary>At most this many segments across all of an area's lights, to keep the status small.</summary>
         public const int MaxSegments = 64;
 
@@ -40,9 +46,22 @@ namespace LightFlowSync.Core
         /// <summary>Groups the area's channel members by light. Anonymous: no ids or names.</summary>
         internal static int[][] FixturesOf(JObject area, Channel[] ordered)
         {
+            var segments = Group(area, ordered, out List<string> order);
+            return order.Count == 0 ? null : order.Select(rid => segments[rid].Values.ToArray()).ToArray();
+        }
+
+        /// <summary>The entertainment service of each light, in the same order as <see cref="FixturesOf"/>.</summary>
+        internal static List<string> ServicesOf(JObject area, Channel[] ordered)
+        {
+            Group(area, ordered, out List<string> order);
+            return order;
+        }
+
+        private static Dictionary<string, SortedDictionary<int, int>> Group(JObject area, Channel[] ordered, out List<string> order)
+        {
             var index = new Dictionary<int, int>();
             for (int i = 0; i < ordered.Length; i++) index[ordered[i].ChannelId] = i;
-            var order = new List<string>();
+            order = new List<string>();
             var segments = new Dictionary<string, SortedDictionary<int, int>>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in (area["channels"] as JArray ?? new JArray())
                 .Where(c => c?["channel_id"] != null && c["channel_id"].Type == JTokenType.Integer)
@@ -63,7 +82,7 @@ namespace LightFlowSync.Core
                     if (!light.ContainsKey(number)) light[number] = at;
                 }
             }
-            return order.Count == 0 ? null : order.Select(rid => segments[rid].Values.ToArray()).ToArray();
+            return segments;
         }
 
         internal static EntertainmentArea[] FromBridge(JArray resources)
@@ -83,8 +102,10 @@ namespace LightFlowSync.Core
                 if (name.Length > 64) name = name.Substring(0, 64);
                 ids.Add(id);
                 var ordered = channels.OrderBy(c => c.ChannelId).ToArray();
-                result.Add(new EntertainmentArea(id, name, (area["light_services"] as JArray)?.Count,
-                    ordered.Select(c => new[] { c.X, c.Y, c.Z }).ToArray(), FixturesOf(area, ordered)));
+                var entry = new EntertainmentArea(id, name, (area["light_services"] as JArray)?.Count,
+                    ordered.Select(c => new[] { c.X, c.Y, c.Z }).ToArray(), FixturesOf(area, ordered));
+                if (entry.Fixtures != null) entry.Services = ServicesOf(area, ordered);
+                result.Add(entry);
             }
             result.Sort((a, b) =>
             {

@@ -68,7 +68,8 @@ button:focus { outline: none; }
 .dot.live { animation: pulse 1.8s var(--ease-in-out) infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
-.hints { flex: none; height: 32px; display: flex; align-items: center; gap: var(--s-4); color: var(--faint); font-size: var(--t-caption); }
+/* Kept a full step clear of the content above, so nothing, focused or not, runs into it. */
+.hints { flex: none; height: 32px; margin-top: var(--s-4); display: flex; align-items: center; gap: var(--s-4); color: var(--faint); font-size: var(--t-caption); }
 .hints b { color: var(--muted); font-weight: 600; margin-right: 8px; }
 
 .eyebrow { font: 600 var(--t-label)/1 var(--font-body); letter-spacing: 3px; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 14px; }
@@ -104,6 +105,8 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
   pointer-events: none;
 }
 .focusable[data-focus] { transform: scale(1.045); z-index: 2; }
+/* Wide cards grow less, so a focused option stays inside the safe area and clear of its neighbours. */
+.option.focusable[data-focus] { transform: scale(1.02); }
 .btn { --focus-r: var(--r-pill); }
 .tile, .option { --focus-r: var(--r-m); }
 /* One outline when focused: the ring replaces the card's own hairline. */
@@ -129,7 +132,8 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .btn.quiet { background: var(--surface-strong); border: 1px solid var(--line); }
 .btn.danger { background: rgba(255, 133, 133, 0.16); border: 1px solid rgba(255, 133, 133, 0.5); color: var(--danger-text); }
 .btn svg { width: 34px; height: 34px; }
-.actions { display: flex; gap: var(--s-3); align-items: center; }
+/* Wide enough that a focused button's ring stays clear of the next button. */
+.actions { display: flex; gap: var(--s-4); align-items: center; }
 
 .spinner {
   width: 34px;
@@ -155,7 +159,7 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .hero > *:nth-child(4) { animation-delay: 120ms; }
 @keyframes rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } }
 
-.tiles { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s-3); margin: var(--s-4) 0 var(--s-3); }
+.tiles { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s-3); margin-top: var(--s-4); }
 .tile {
   display: flex;
   flex-direction: column;
@@ -203,7 +207,10 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .room.wall .room-label.tv { top: 50%; margin-top: -9px; }
 .room.wall .light i { left: -110px; top: -110px; width: 220px; height: 220px; }
 .room.small.wall .light i { left: -30px; top: -30px; width: 60px; height: 60px; }
-.room-caption { position: absolute; left: 28px; bottom: 22px; right: 28px; font-size: var(--t-caption); color: var(--muted); display: flex; justify-content: space-between; }
+.room-caption { position: absolute; left: 28px; bottom: 22px; right: 28px; font-size: var(--t-caption); color: var(--muted); display: flex; justify-content: space-between; gap: var(--s-3); }
+/* Long light names shorten with an ellipsis instead of running past the map's edge. */
+.room-caption > * { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-caption > :last-child { text-align: right; }
 .light { position: absolute; width: 0; height: 0; }
 .light i {
   position: absolute;
@@ -267,18 +274,30 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .room.small .lamp i + i { border-top-width: 1px; }
 .room.small .lamp b { width: 54px; height: 54px; margin: -27px 0 0 -27px; }
 
+/* Finding a light: the others step back while it shows. A light that does not answer is
+   drawn grey and dashed, whatever the stream sends. */
+.fixture { transition: opacity var(--d-base) var(--ease-out); }
+.room.finding .fixture:not(.found) { opacity: 0.28; }
+.room .fixture.lost { opacity: 0.55; }
+.room .fixture.lost .line { stroke: #59607a; stroke-dasharray: 5 4; }
+.room .fixture.lost .halo { opacity: 0; }
+.room .lamp.lost i { background: repeating-linear-gradient(180deg, #59607a 0 8px, transparent 8px 14px); }
+.room .lamp.lost b, .room .light.lost i { opacity: 0; animation: none; }
+.room .light.lost b { background: transparent; border: 3px dashed #59607a; }
+
 /* ---------- Pickers and lists ---------- */
 
 .split { flex: 1; display: grid; grid-template-columns: 640px minmax(0, 1fr); gap: var(--s-7); align-items: center; min-height: 0; }
 .split-text { display: flex; flex-direction: column; gap: var(--s-3); align-items: flex-start; }
-.options { display: flex; flex-direction: column; gap: 18px; }
+/* A full step between options: a focused card's ring (7px) still leaves clear space to the next. */
+.options { display: flex; flex-direction: column; gap: var(--s-3); }
 .option {
   display: flex;
   align-items: center;
   gap: var(--s-3);
   width: 100%;
-  min-height: 112px;
-  padding: 18px 30px;
+  min-height: 104px;
+  padding: 14px 30px;
   border-radius: var(--r-m);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -289,6 +308,30 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .option-map { width: 132px; height: 76px; flex: none; }
 .chip { height: 40px; padding: 0 18px; border-radius: var(--r-pill); display: inline-flex; align-items: center; gap: 10px; font: 600 var(--t-caption)/1 var(--font-body); background: rgba(95, 227, 161, 0.16); color: var(--good); flex: none; }
 .chip.plain { background: var(--surface-strong); color: var(--muted); }
+.chip.warn { background: rgba(255, 193, 94, 0.16); color: var(--warn); }
+.chip.bad { background: rgba(255, 133, 133, 0.16); color: var(--bad); }
+.theme-light .chip.warn { background: rgba(138, 90, 0, 0.1); }
+.theme-light .chip.bad { background: rgba(194, 47, 47, 0.1); }
+
+/* Lights and accessories. */
+.lights-map { width: 100%; height: 330px; }
+.lights-map .room { height: 100%; }
+.option-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--good); flex: none; box-shadow: 0 0 0 6px rgba(95, 227, 161, 0.14); }
+.option-dot.warn { background: var(--warn); box-shadow: 0 0 0 6px rgba(255, 193, 94, 0.14); }
+.option-dot.bad { background: var(--bad); box-shadow: 0 0 0 6px rgba(255, 133, 133, 0.14); }
+.list-head { font: 600 var(--t-caption)/1 var(--font-body); letter-spacing: 2.4px; text-transform: uppercase; color: var(--muted); margin: var(--s-2) 0 0 6px; }
+.row { display: flex; align-items: center; gap: var(--s-3); min-height: 84px; padding: 14px 30px; border-radius: var(--r-m); border: 1px dashed var(--line); }
+.battery { width: 46px; height: 22px; border: 2px solid var(--muted); border-radius: 5px; padding: 2px; position: relative; flex: none; }
+.battery::after { content: ''; position: absolute; right: -6px; top: 5px; width: 3px; height: 8px; border-radius: 0 2px 2px 0; background: var(--muted); }
+.battery i { display: block; height: 100%; border-radius: 2px; background: var(--good); transform-origin: left; transform: scaleX(var(--level, 1)); }
+.battery.low i { background: var(--bad); }
+.skeleton { height: 104px; border-radius: var(--r-m); background: var(--surface); animation: shimmer 1.4s var(--ease-in-out) infinite alternate; }
+@keyframes shimmer { from { opacity: 0.45; } to { opacity: 1; } }
+.calm .skeleton { animation: none; }
+/* A small link under Home's buttons when a light needs a look. */
+.notice { --focus-r: var(--r-pill); display: inline-flex; align-items: center; gap: 14px; height: 60px; padding: 0 18px 0 26px; border-radius: var(--r-pill);
+  background: var(--surface); border: 1px solid var(--line); font: 500 var(--t-label)/1 var(--font-body); color: var(--text); }
+.notice .chevron { width: 24px; height: 24px; }
 .chevron { width: 30px; height: 30px; color: var(--faint); flex: none; }
 
 .level { display: flex; gap: 6px; align-items: flex-end; height: 44px; flex: none; }
@@ -326,3 +369,81 @@ h3 { font: 600 var(--t-title)/1.12 var(--font-display); letter-spacing: -1px; }
 .calm .focusable { transition-duration: 1ms; }
 /* Only the looping animations: pausing an entrance would leave a screen invisible. */
 .asleep .light i, .asleep .lamp b, .asleep .dot.live, .asleep .spinner { animation-play-state: paused; }
+
+/* ---------- Advanced ---------- */
+
+/* Eight cards in two columns and four rows, so nothing scrolls. */
+.split.advanced { grid-template-columns: 560px minmax(0, 1fr); }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+.card {
+  --focus-r: var(--r-m);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 20px 28px 22px;
+  border-radius: var(--r-m);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.card[data-focus] { border-color: transparent; }
+.card.focusable[data-focus] { transform: scale(1.03); }
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); width: 100%; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); width: 100%; }
+.card-head .card-title { flex: 1 1 auto; min-width: 0; }
+.card-head .chip { flex: none; }
+.card-text { display: block; width: 100%; }
+.card-title { display: block; }
+.card-group { font: 600 var(--t-caption)/1 var(--font-body); letter-spacing: 2.4px; text-transform: uppercase; color: var(--muted); }
+.card .chip { min-width: 0; max-width: 300px; overflow: hidden; }
+.card-title { font: 500 var(--t-lead)/1.2 var(--font-display); letter-spacing: -0.4px; }
+.card-desc { display: block; margin-top: 4px; font-size: var(--t-label); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Per-light limits: two rows of values. */
+.limit-rows { display: flex; flex-direction: column; gap: var(--s-3); }
+.segments { display: flex; gap: var(--s-3); flex-wrap: wrap; }
+.segment {
+  --focus-r: var(--r-m);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 156px;
+  height: 96px;
+  padding: 0 26px;
+  border-radius: var(--r-m);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font: 500 var(--t-lead)/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.segment svg { width: 30px; height: 30px; color: var(--good); }
+.segment.current { background: var(--surface-strong); border-color: var(--good); }
+.segment[data-focus] { border-color: transparent; }
+.lights-map.small { height: 260px; }
+
+/* Picture shape: a 16:9 picture, its bars, and the points the lights read. */
+.shape-diagram { position: relative; width: 480px; height: 270px; border-radius: var(--r-s); background: linear-gradient(135deg, #3a6df0, #c04ad8 55%, #ffb04a); overflow: hidden; margin-top: var(--s-2); }
+.shape-diagram .bar { position: absolute; background: #05060a; transform: scale(0); transition: transform var(--d-base) var(--ease-out); }
+.shape-diagram .bar.top, .shape-diagram .bar.bottom { left: 0; right: 0; height: 17.8%; transform-origin: center top; transform: scaleY(0); }
+.shape-diagram .bar.top { top: 0; }
+.shape-diagram .bar.bottom { bottom: 0; transform-origin: center bottom; }
+.shape-diagram .bar.left, .shape-diagram .bar.right { top: 0; bottom: 0; width: 12.5%; transform-origin: left center; transform: scaleX(0); }
+.shape-diagram .bar.left { left: 0; }
+.shape-diagram .bar.right { right: 0; transform-origin: right center; }
+.shape-diagram.cinema .bar.top, .shape-diagram.cinema .bar.bottom { transform: scaleY(1); }
+.shape-diagram.side .bar.left, .shape-diagram.side .bar.right { transform: scaleX(1); }
+.shape-diagram .picture { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 var(--t-caption)/1 var(--font-body); color: #fff; }
+.shape-diagram .probe { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.35); transition: left var(--d-base) var(--ease-out), top var(--d-base) var(--ease-out); }
+/* Full: 15 % from top and bottom, 4 % from the sides. */
+.shape-diagram .p0 { left: 25%; top: 15%; } .shape-diagram .p1 { left: 75%; top: 15%; }
+.shape-diagram .p2 { left: 96%; top: 35%; } .shape-diagram .p3 { left: 96%; top: 65%; }
+.shape-diagram .p4 { left: 75%; top: 85%; } .shape-diagram .p5 { left: 25%; top: 85%; }
+.shape-diagram .p6 { left: 4%; top: 65%; } .shape-diagram .p7 { left: 4%; top: 35%; }
+.shape-diagram.cinema .p0, .shape-diagram.cinema .p1 { top: 19%; } .shape-diagram.cinema .p4, .shape-diagram.cinema .p5 { top: 81%; }
+.shape-diagram.side .p2, .shape-diagram.side .p3 { left: 83.5%; } .shape-diagram.side .p6, .shape-diagram.side .p7 { left: 16.5%; }
+.shape-diagram.side .p0, .shape-diagram.side .p5 { left: 31%; } .shape-diagram.side .p1, .shape-diagram.side .p4 { left: 69%; }
+.calm .shape-diagram * { transition: none; }
+
+.big-inline { font: 500 var(--t-title)/1.1 var(--font-display); font-variant-numeric: tabular-nums; }

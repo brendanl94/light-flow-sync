@@ -2,13 +2,23 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { focusDefault, focused, moveFocus, type Direction } from './focus/spatial';
 import { KEY, exitApp } from './platform';
 import { useService, type ServiceClient } from './service/client';
+import { BackTo } from './design/components';
 import { Home } from './screens/Home';
 import { Setup } from './screens/Setup';
-import { BrightnessPicker, ColourPicker, ResponsePicker, RoomPicker, TvOffPicker } from './screens/Pickers';
+import { BrightnessPicker, ColourPicker, ResponsePicker, RoomPicker, ScenePicker, StillPicker, TvOffPicker } from './screens/Pickers';
+import { Lights } from './screens/Lights';
 import { Boot, Diagnostics, Help, ResetConfirm } from './screens/Help';
+import { ActivePicker, Advanced, DarkPicker, FlashPicker, LightLimitPicker, LightLimits, NightPicker, ShapePicker } from './screens/Advanced';
 import { reportContext } from './dev/report';
+import { PatternScreen } from './dev/Pattern';
 
-export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'tvoff' | 'help' | 'diagnostics' | 'reset';
+export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'tvoff' | 'scene' | 'still' | 'lights' | 'help' | 'diagnostics' | 'reset'
+  | 'advanced' | 'limits' | 'limit' | 'shape' | 'dark' | 'flash' | 'active' | 'night' | 'pattern';
+
+// The Back hint names the screen Back returns to.
+const BACK_TO: Partial<Record<Route, string>> = {
+  home: 'Home', help: 'Help', advanced: 'Advanced', diagnostics: 'Diagnostics', limits: 'Light list', lights: 'Lights',
+};
 
 const ARROWS: Record<number, Direction> = { [KEY.left]: 'left', [KEY.right]: 'right', [KEY.up]: 'up', [KEY.down]: 'down' };
 const CALM_KEY = 'light-flow-sync.reduce-motion';
@@ -29,6 +39,8 @@ export function App({ client }: { client: ServiceClient }) {
   const [day, setDay] = useState(isDay);
   const root = useRef<HTMLDivElement>(null);
   const remembered = useRef<Record<string, string>>({});
+  // The light whose limits the 'limit' screen edits.
+  const [limitIndex, setLimitIndex] = useState(0);
 
   const inSetup = !!status && status.setup.stage !== 'ready';
   const route = stack[stack.length - 1];
@@ -73,6 +85,11 @@ export function App({ client }: { client: ServiceClient }) {
     else if (!status || inSetup || stack.length === 1) leave();
     else setStack((s) => s.slice(0, -1));
   }, [client, inSetup, leave, snapshot.setupPending, stack.length, status]);
+
+  // Home and Help show how the lights are doing; read it fresh when they open.
+  useEffect(() => {
+    if (!inSetup && (route === 'home' || route === 'help')) client.command({ health_refresh: 'true' });
+  }, [client, inSetup, route]);
 
   // A reset drops back to setup; start from Home again afterwards.
   useEffect(() => {
@@ -122,7 +139,14 @@ export function App({ client }: { client: ServiceClient }) {
     stage: status?.setup.stage,
     connection: snapshot.connection,
     connectionError: snapshot.connectionError,
-    engine: status && [status.enabled, status.sending, status.colourMode, status.responseMode, status.brightness, status.whenTvOff].join(' '),
+    engine: status && [status.enabled, status.sending, status.colourMode, status.responseMode, status.brightness, status.whenTvOff, status.whenStill].join(' '),
+    advanced: status && [status.pictureShape, status.activeFrom, status.nightFrom, status.darkScenes, status.flashLimit,
+      JSON.stringify(status.lightLimits), 'sunset=' + status.sunsetKnown, 'shape=' + status.shapeDetected, 'starts=' + status.syncStarts,
+      'night=' + status.nightActive].join(' '),
+    lightColours: status?.lightColours.join(','),
+    appearance: theme + ' calm=' + (window.localStorage.getItem(CALM_KEY) ?? 'unset') + ' stored=' + (window.localStorage.getItem(THEME_KEY) ?? 'unset'),
+    latency: status?.latency,
+    health: status?.health ? status.health.lights.map((l) => l.link).join(',') : '',
     stats: status?.stats,
     startup: status?.startup,
     warning: status?.warning,
@@ -132,6 +156,7 @@ export function App({ client }: { client: ServiceClient }) {
 
 
   return (
+    <BackTo.Provider value={BACK_TO[stack[stack.length - 2]] || 'Back'}>
     <div ref={root} className={'stage' + (calm ? ' calm' : '') + (asleep ? ' asleep' : '')} style={{ position: 'absolute', inset: 0 }}>
       <div className="ambient" aria-hidden />
       {!status ? (
@@ -149,14 +174,39 @@ export function App({ client }: { client: ServiceClient }) {
       ) : route === 'brightness' ? (
         <BrightnessPicker key="brightness" status={status} client={client} back={back} />
       ) : route === 'tvoff' ? (
-        <TvOffPicker key="tvoff" status={status} client={client} back={back} />
+        <TvOffPicker key="tvoff" status={status} client={client} back={back} chooseScene={() => go('scene')} />
+      ) : route === 'scene' ? (
+        <ScenePicker key="scene" status={status} client={client} done={() => setStack((s) => s.slice(0, -2))} />
+      ) : route === 'still' ? (
+        <StillPicker key="still" status={status} client={client} back={back} />
+      ) : route === 'lights' ? (
+        <Lights key="lights" status={status} client={client} />
       ) : route === 'help' ? (
-        <Help key="help" status={status} go={go} calm={calm} setCalm={setCalm} theme={theme} setTheme={setTheme} />
+        <Help key="help" status={status} go={go} />
+      ) : route === 'advanced' ? (
+        <Advanced key="advanced" status={status} go={go} calm={calm} setCalm={setCalm} theme={theme} setTheme={setTheme} />
+      ) : route === 'limits' ? (
+        <LightLimits key="limits" status={status} client={client} open={(i) => { setLimitIndex(i); go('limit'); }} />
+      ) : route === 'limit' ? (
+        <LightLimitPicker key={'limit-' + limitIndex} status={status} client={client} index={limitIndex} />
+      ) : route === 'shape' ? (
+        <ShapePicker key="shape" status={status} client={client} back={back} />
+      ) : route === 'dark' ? (
+        <DarkPicker key="dark" status={status} client={client} back={back} />
+      ) : route === 'flash' ? (
+        <FlashPicker key="flash" status={status} client={client} back={back} />
+      ) : route === 'active' ? (
+        <ActivePicker key="active" status={status} client={client} back={back} />
+      ) : route === 'night' ? (
+        <NightPicker key="night" status={status} client={client} back={back} />
+      ) : route === 'pattern' && import.meta.env.VITE_REPORT_URL ? (
+        <PatternScreen key="pattern" client={client} />
       ) : route === 'diagnostics' ? (
-        <Diagnostics key="diagnostics" snapshot={snapshot} />
+        <Diagnostics key="diagnostics" snapshot={snapshot} go={go} />
       ) : (
         <ResetConfirm key="reset" client={client} back={back} done={() => setStack(['home'])} />
       )}
     </div>
+    </BackTo.Provider>
   );
 }
