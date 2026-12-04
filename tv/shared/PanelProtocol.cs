@@ -6,7 +6,11 @@ namespace LightFlowSync.Panel
     // the wire contract can be checked without loading native libraries.
     internal static class PanelProtocol
     {
-        public const string Version = "0.1.0";
+        // The product version the build stamped on this assembly (VERSION at the
+        // repository root, with "-dev" on development packages), without build metadata.
+        public static readonly string Version = (System.Reflection.CustomAttributeExtensions
+            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(PanelProtocol).Assembly)
+            ?.InformationalVersion ?? "").Split('+')[0];
 
         public static void WriteSetup(Action<string, string> add, LightFlowSync.Core.PairingStatus status)
         {
@@ -84,8 +88,8 @@ namespace LightFlowSync.Panel
         private static void Optional(Action<string, string> add, string key, string value)
         {
             // Tizen 5 ExtraDataCollection.Add throws ArgumentNullException for
-            // an empty value. In 7.0.0 the empty startup stats/error prevented
-            // EVERY reply, including the attempt to report that failure.
+            // an empty value. An empty startup stats/error once blocked EVERY
+            // reply, including the attempt to report that failure.
             // Absence means empty; the panel already reads missing keys as "".
             if (!string.IsNullOrEmpty(value)) add(key, value);
         }

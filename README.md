@@ -27,6 +27,11 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 <a href="#support-the-project">Support</a>
 </p>
 
+<p>
+<a href="https://github.com/sponsors/vinaybothra"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white&style=for-the-badge"></a>
+<a href="https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI"><img alt="Buy me a coffee on Polar" src="https://img.shields.io/badge/%E2%98%95%20Buy%20me%20a%20coffee-Polar-0062ff?style=for-the-badge"></a>
+</p>
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/home-syncing-light.jpg">
   <img src="docs/images/home-syncing.jpg" alt="The launcher on the TV while sync is on: the TV with each light of the area drawn as it is, a strip around the screen and two floor lamps with their colour zones, in the colours being sent now, and tiles for Area, Colour, Response, Brightness and Help" width="880">
@@ -39,13 +44,20 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 > and it has run on one 2024 TV. Expect rough edges, and
 > [tell us how it goes on yours](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml).
 
+> [!IMPORTANT]
+> **Light Flow Sync is built by one person, in spare time, on one TV.** It is free, with no
+> ads, no account and no tracking, and it can only grow with your support: every new TV it
+> works on has to be bought or borrowed and tested by hand. If it saved you a sync box,
+> **[❤ sponsor it on GitHub](https://github.com/sponsors/vinaybothra)** or **[☕ buy me a coffee](https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI)** and help fund
+> [what comes next](#whats-next).
+
 ## Why Light Flow Sync
 
 | Feature | What it means for you |
 | --- | --- |
 | 📺 **Runs on the TV** | No HDMI sync box between your sources and the TV, and no camera pointed at the screen |
 | 🎮 **Every source** | Built-in apps, HDMI inputs and protected streaming video all drive the lights |
-| 🏠 **Stays at home** | The TV talks to the bridge on your network. No account, no cloud, no subscription |
+| 🏠 **Stays at home** | The TV streams to the bridge on your network. No account and no subscription. Only a lookup of the bridge's address can go outside ([FAQ](#faq)) |
 | 🔐 **Careful with your bridge** | Checks the bridge's identity before it sends the pairing key, and restores your lights when sync stops |
 | 🎛️ **Made for the remote** | Setup, settings and diagnostics are all driven with the arrows, **OK** and **Back** |
 | 🔓 **Open source** | MIT licensed, with tests that run against a mock bridge on any computer |
@@ -53,7 +65,7 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 ## How it works
 
 The TV measures its own picture and streams the colours to a Hue Bridge over your home
-network. Nothing leaves your home.
+network. The picture and the colours never leave your home.
 
 ```mermaid
 flowchart LR
@@ -118,6 +130,8 @@ or closes.
 Choose **Find my bridge**, pick your bridge from the list, choose **Pair**, and press the
 round button on top of the bridge when the screen asks. Then pick the entertainment area
 around the TV. Moving to an area makes its lights flash, so you can tell them apart.
+If the search finds no bridge, choose **Enter its IP address** and type the address
+shown in the Hue app with the remote (Up and Down, or the number keys).
 
 <img src="docs/images/setup-link-button.jpg" alt="Setup, Link step: the screen asks you to press the button on the bridge, next to a 3D drawing of the bridge" width="720">
 
@@ -176,7 +190,7 @@ the TV is back on.
 
 | Item | What it does |
 | --- | --- |
-| **Diagnostics** | Connection, capture, capture-to-light latency and dropped frames, and engine messages |
+| **Diagnostics** | Connection, capture, capture-to-light latency and dropped frames, and engine messages, each of which opens in full |
 | **Lights and accessories** | Each light of the area and whether it answers, plus the battery of your accessories. Moving to a light makes it blink, so you can see which one it is |
 | **Advanced** | The settings below. Left alone, sync works exactly as it always has |
 | **Reset pairing** | Forget the bridge and set up again. Your lights and the Hue app are not changed |
@@ -185,6 +199,8 @@ the TV is back on.
 
 If a light stops answering, Home shows a note such as "1 light not responding", and the
 room map draws that light dashed and grey. The note opens **Lights and accessories**.
+If the background service stops answering, the launcher says so, and carries on by itself
+once it is back.
 Moving through the areas in setup or in the Area picker makes that area's lights flash,
 too.
 
@@ -221,8 +237,8 @@ the service, so the lights and area names are made up.</sub>
 
 | To build | You need |
 | --- | --- |
-| The package | .NET SDK 6.0.4xx (pinned in `global.json`), Node.js 20 or later, Python 3.9 or later |
-| The engine tests | The above, the packages in `hue/requirements-dev.txt`, and OpenSSL 3 on the `PATH` |
+| The package | .NET SDK 6.0.4xx (pinned in `global.json`; the Tizen .NET SDK needs 6.0), Node.js `^20.19.0 \|\| >=22.12.0` (Vite 8; CI uses 22), Python 3.9 or later |
+| The engine tests | The above, Python 3.9.2 or later with the packages in `hue/requirements-dev.txt`, and OpenSSL 3 on the `PATH`. Regenerating the test fixtures needs Python 3.11 (3.9 and 3.10 also match) |
 | The bridge probe | Python 3.11 or later |
 
 ### The package
@@ -230,6 +246,11 @@ the service, so the lights and area names are made up.</sub>
 ```bash
 tv/packaging/build.sh        # writes dist/LightFlowSync-<version>.wgt
 ```
+
+The version comes from the [`VERSION`](VERSION) file, and `build.sh` writes it into every
+manifest. A release build always runs a clean `npm ci`, ignores `VITE_*` settings, and
+is refused if it contains development code or lacks a licence notice. Releases are built
+by CI from a version tag.
 
 The launcher also runs in a desktop browser against a built-in mock of the service; see
 [tv/app/README.md](tv/app/README.md).
@@ -277,12 +298,13 @@ them. Every command and safety check is described in
 | [`tv/shared/`](tv/shared) | The key and value protocol between the launcher and the service |
 | [`tv/core.tests/`](tv/core.tests) | Tests for the engine. They run on a computer |
 | [`tv/packaging/`](tv/packaging) | Builds the launcher and the service into one `.wgt` package |
-| [`hue/`](hue) | Python reference of the protocol. The tests use it as a mock bridge |
+| [`hue/`](hue) | Legacy Python reference of the protocol. The tests use it as a mock bridge and to generate their fixtures |
 | [`tools/bridge-probe/`](tools/bridge-probe) | Command-line check of a bridge's Entertainment API: pairing, areas, a test stream |
 | [`docs/architecture.md`](docs/architecture.md) | How the system is designed and why |
 | [`docs/development.md`](docs/development.md) | Toolchain, conventions and how to run things |
 | [`tv/THIRD_PARTY_NOTICES.md`](tv/THIRD_PARTY_NOTICES.md) | Third-party code in the engine and its licenses |
-| [`.github/`](.github) | CI, issue forms and the pull request template |
+| [`VERSION`](VERSION), [`CHANGELOG.md`](CHANGELOG.md) | The version every part is built with, and what changed in each release |
+| [`.github/`](.github) | CI, the release workflow, Dependabot, issue forms and the pull request template |
 
 ## Configuration
 
@@ -335,9 +357,18 @@ starts again by itself when the other app stops.
 
 <br>
 
-No. The TV talks only to your Hue Bridge, over your local network, and to its own device
-interface on the TV itself to notice when it is turned off. There is no account,
-no analytics and no cloud service.
+Only a lookup of the bridge's address. Everything else stays between the TV and your Hue
+Bridge on your local network.
+
+| When | What the TV does |
+| --- | --- |
+| Setup searches for the bridge | Looks on your network first (mDNS). If that finds nothing, asks Philips' public discovery service, `discovery.meethue.com`, which answers with the bridge's address on your network |
+| The bridge has gone missing | Looks on your network each time it tries again, and asks the public service at most once an hour |
+
+That lookup is an ordinary HTTPS request, so Philips sees your home's public IP address.
+Nothing else leaves your home network: not the picture, the colours, the pairing key or
+your settings. The app also talks to the TV's own device interface to notice when the TV
+turns off. There is no account and no analytics.
 
 </details>
 
@@ -346,7 +377,7 @@ no analytics and no cloud service.
 
 <br>
 
-Yes. Choose **Help → When the TV turns off → Turn lights off**, or **Sunset** to let them dim
+Yes. Choose **Help → Advanced → When the TV turns off → Turn lights off**, or **Sunset** to let them dim
 over 30 minutes. The TV reports standby a few seconds after the power button, and the
 lights in the entertainment area follow then. **Stop sync** always puts your lights back
 instead.
@@ -392,9 +423,10 @@ part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Support the project
 
-Light Flow Sync is free and stays free. If it saved you a sync box or a subscription and
-you'd like to say thanks, you can buy me a coffee. It keeps the project going and pays
-for testing on more TVs.
+Light Flow Sync is free and stays free, with no ads, no account and no tracking. It is
+built by one person, and the next steps cost real money: TVs to test on, and the time to
+make it work on each of them. If it saved you a sync box or a subscription, your support
+is what decides how far it goes.
 
 <p>
 <a href="https://github.com/sponsors/vinaybothra"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white&style=for-the-badge"></a>
@@ -404,7 +436,20 @@ for testing on more TVs.
 | Option | Best for |
 | --- | --- |
 | **GitHub Sponsors** | You have a GitHub account. One-off or monthly, and all of it reaches the project |
-| **Polar** | No GitHub account needed. Pay by card, any amount you like |
+| **Polar** | No GitHub account needed. Pay by card, any amount |
+
+### What's next
+
+Planned next, roughly in order. Support decides how soon each one arrives; a 👍 on its
+issue helps decide which comes first.
+
+| Idea | What it would add |
+| --- | --- |
+| 📺 **More Samsung TVs** | Tested and tuned on more models and years, starting with 2022 to 2025 TVs. Each one has to be bought or borrowed |
+| 🧩 **Easier install** | A one-click installer for Mac and Windows, so turning on Developer Mode is the only step left |
+| ⚡ **Smoother colours** | More readings a second on TVs that allow it, and better tuning for Game Mode |
+| 🌐 **Other TV brands** | Find out whether the same idea can work on LG (webOS) and Google TV |
+| 💡 **More than Hue** | Look at other lights, such as WLED strips |
 
 Not in a position to give? A ⭐ on the repository, or a
 [compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml)

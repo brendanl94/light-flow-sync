@@ -4,7 +4,7 @@ using System.Net.Http;
 using System.Threading;
 using LightFlowSync.Core;
 
-namespace HueSyncProbe
+namespace LightFlowSync.Service
 {
     /// <summary>One bridge's workers. Replacement requires a complete stop.</summary>
     sealed class NativeRuntime
@@ -18,10 +18,6 @@ namespace HueSyncProbe
         public CancellationToken Token { get { return _stop.Token; } }
         public string CaptureTiming { get { return _captureTiming; } }
         public CaptureHealth CaptureHealth { get; }
-#if CAPTURE_MEASUREMENT
-        private volatile string _captureReport = "";
-        public string CaptureReport { get { return _captureReport; } }
-#endif
 
         public NativeRuntime(SyncConfiguration config, Action<SyncConfiguration> save, Action<string> log)
         {
@@ -57,16 +53,7 @@ namespace HueSyncProbe
                                 log("Startup " + _captureTiming);
                             }
                             return usable;
-#if CAPTURE_MEASUREMENT
-                        }, (kind, message) =>
-                        {
-                            // The bundled panel reads this bounded text; nothing is sent elsewhere.
-                            if (kind == CaptureMeasurement.PanelKind) _captureReport = message;
-                            log(kind + ": " + message);
-                        }, _stop.Token,
-#else
                         }, (kind, message) => log(kind + ": " + message), _stop.Token,
-#endif
                             () => Sync.Control.Enabled && Sync.State != "error",
                             () => Sync.Control.ColourMode == ColourModes.Dominant, CaptureHealth,
                             Sync.NeedsBottomZones, () => Sync.PictureShape);
@@ -77,6 +64,8 @@ namespace HueSyncProbe
                         CaptureHealth.MarkUnavailable();
                         log("Capture failed (" + ex.GetType().Name + ").");
                     }
+                    // Neither source works on this TV: nothing changes until the service restarts.
+                    if (Sampler.CaptureMissing) { _stop.Token.WaitHandle.WaitOne(); break; }
                     if (_stop.Token.WaitHandle.WaitOne(5000)) break;
                 }
             }) { IsBackground = true, Name = "huesync-capture" };

@@ -1,3 +1,2 @@
-# Python reference/integration tests and optional layout previews.
-cryptography==50.0.0
-Pillow==13.0.0
+# Python reference and integration tests. Python 3.9.2 or later; see README.md.
+cryptography==51.0.1

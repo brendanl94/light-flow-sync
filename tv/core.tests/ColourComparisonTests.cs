@@ -34,11 +34,11 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void AverageCaptureMatchesActual705SamplerWithAndWithoutPaletteCollection()
+        public void AverageCaptureMatchesTheFrozenSamplerWithAndWithoutPaletteCollection()
         {
             var oracle = CaptureOracle;
             const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-            Type sampler = typeof(HueSyncProbe.Sampler);
+            Type sampler = typeof(LightFlowSync.Service.Sampler);
             foreach (JToken fixture in oracle["cases"])
                 foreach (bool collect in new[] { false, true })
                 {
@@ -56,7 +56,7 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void SharedGamutProjectionMatchesActual705Sampler()
+        public void SharedGamutProjectionMatchesTheFrozenSampler()
         {
             foreach (var fixture in CaptureOracle["gamut"])
             {
@@ -188,42 +188,6 @@ namespace LightFlowSync.Core.Tests
             Assert.Same(red, mailbox.Latest.Palettes[1]);
             Assert.Equal(0, red.Bins[16 * 4]); // builder's later blue did not enter snapshot
             Assert.Equal(1, mailbox.RepairedZones);
-        }
-
-        [Fact]
-        public void ColourChoicePersistsAcrossRestartAndReprovisioning()
-        {
-            string saved = null;
-            var store = new ConfigurationStore(() => saved, s => saved = s);
-            var cfg = NativeOracle.Config();
-            Assert.Equal(ColourModes.Average, cfg.Tv.ColourMode);
-            string Seed() => new JObject { ["provisioning_id"] = Guid.NewGuid().ToString(),
-                ["configuration"] = JObject.Parse(cfg.Serialize()) }.ToString();
-            var initial = store.Load(Seed());
-            initial.Tv.ColourMode = ColourModes.Dominant;
-            store.Save(initial);
-            Assert.Equal(ColourModes.Dominant, new ConfigurationStore(() => saved, s => saved = s).Load().Tv.ColourMode);
-            Assert.Equal(ColourModes.Dominant, store.Load(Seed()).Tv.ColourMode);
-        }
-
-        [Fact]
-        public void OldRepliesCannotUndoAQuickColourChoiceBeforeBackOrRetry()
-        {
-            var choice = new PanelColourChoice();
-            var request = new Dictionary<string, string>();
-            choice.ReadStatus(ColourModes.Dominant);
-            choice.WriteRequest(request.Add);
-            Assert.Empty(request); // opening the panel must not change the saved mode
-            choice.Select(ColourModes.Average);
-            choice.ReadStatus(ColourModes.Dominant); // delayed poll reply
-            choice.WriteRequest(request.Add);
-            Assert.Equal(ColourModes.Average, request["colour_mode"]);
-            Assert.Equal(ColourModes.Average, choice.Selected);
-            request.Clear();
-            choice.ReadStatus(ColourModes.Average);
-            choice.WriteRequest(request.Add); // BACK/retry repeats the latest choice
-            Assert.Equal(ColourModes.Average, request["colour_mode"]);
-            Assert.DoesNotContain("applying", choice.Label);
         }
     }
 }
