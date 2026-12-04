@@ -52,6 +52,7 @@ namespace LightFlowSync.Core
         }
         private volatile BottomNeed _bottomNeed;
         private int _areaRevision;
+        private volatile bool _tvStandby;
 
         public StreamControl Control { get; }
         public string State { get { return _state; } }
@@ -63,6 +64,7 @@ namespace LightFlowSync.Core
         public string AreaId { get { lock (_gate) return _config.Area.Id; } }
         public string AreasJson { get { return _areasJson; } }
         public string AreasError { get { return _areasError; } }
+        public string WhenTvOff { get { lock (_gate) return _config.Tv.WhenTvOff; } }
         public bool Receiving
         {
             get { EdgeFrame frame = _frames.Latest; return frame != null && _clock.Now - frame.CapturedAt <= _config.Output.IdleAfterSeconds; }
@@ -143,6 +145,43 @@ namespace LightFlowSync.Core
                 _log("Brightness: " + level);
                 try { _save(_config); _settingsWarning = ""; }
                 catch (Exception) { _settingsWarning = "The brightness choice could not be saved; a restart may reset it."; }
+            }
+        }
+
+        /// <summary>
+        /// The TV's power state, from TvPower. Standby ends the session with the
+        /// owner's choice and keeps a new one from starting, because the sampler
+        /// still returns frames while the screen is off. On lets sync resume.
+        /// </summary>
+        public void SetTvPower(bool on)
+        {
+            CancellationTokenSource cancel = null;
+            lock (_gate)
+            {
+                if (on != _tvStandby) return;
+                _tvStandby = !on;
+                _log(on ? "TV is on." : "TV is turning off.");
+                if (!on) { _lightColours = null; cancel = _session; }
+            }
+            try { cancel?.Cancel(); }
+            catch (ObjectDisposedException) { }
+            _frames.Wake();
+        }
+
+        /// <summary>
+        /// Chooses what the lights do when the TV turns off. Read only when a
+        /// session ends, so it never interrupts streaming.
+        /// </summary>
+        public void SetWhenTvOff(string action)
+        {
+            if (!TvOffActions.IsValid(action)) throw new ConfigurationException("Choose Restore or Turn off.");
+            lock (_gate)
+            {
+                if (action == _config.Tv.WhenTvOff) return;
+                _config.Tv.WhenTvOff = action;
+                _log("When the TV turns off: " + action);
+                try { _save(_config); _settingsWarning = ""; }
+                catch (Exception) { _settingsWarning = "The choice for when the TV turns off could not be saved; a restart may reset it."; }
             }
         }
 
@@ -278,7 +317,7 @@ namespace LightFlowSync.Core
                 {
                     SetState(Control.Enabled ? "waiting" : "off");
                     while (!token.IsCancellationRequested
-                        && (!Control.Enabled || !Receiving))
+                        && (!Control.Enabled || !Receiving || _tvStandby))
                         _clock.WaitUntil(_clock.Now + 0.25, token, _frames.Changed);
                     token.ThrowIfCancellationRequested();
                     using (var session = CancellationTokenSource.CreateLinkedTokenSource(token))
@@ -288,9 +327,9 @@ namespace LightFlowSync.Core
                         {
                             _session = session;
                             areaId = _config.Area.Id;
-                            if (!Control.Enabled) session.Cancel();
+                            if (!Control.Enabled || _tvStandby) session.Cancel();
                         }
-                        try { RunSession(session.Token, areaId); attempt = 0; }
+                        try { RunSession(session.Token, areaId, token, areaRevision); attempt = 0; }
                         finally { lock (_gate) _session = null; }
                     }
                 }
@@ -331,7 +370,7 @@ namespace LightFlowSync.Core
             SetState("stopped");
         }
 
-        private void RunSession(CancellationToken token, string areaId)
+        private void RunSession(CancellationToken token, string areaId, CancellationToken shutdownToken, int areaRevision)
         {
             token.ThrowIfCancellationRequested();
             SetState("connecting");
@@ -426,15 +465,37 @@ namespace LightFlowSync.Core
                                 catch (BridgeIdentityException) { throw; }
                                 catch (Exception) { _log("Could not stop the entertainment stream cleanly."); }
                             }
-                            shutdown.Begin("restore");
-                            try { bridge.RestoreLightStates(previous, cleanup.Token); }
+                            bool tvOff = TvTurnedOff(shutdownToken, areaRevision);
+                            shutdown.Begin(tvOff ? "lights off" : "restore");
+                            try { bridge.RestoreLightStates(tvOff ? LightsOff(previous) : previous, cleanup.Token); }
                             catch (BridgeIdentityException) { throw; }
-                            catch (Exception) { _log("Light restoration was incomplete."); }
+                            catch (Exception) { _log(tvOff ? "Could not turn every light off." : "Light restoration was incomplete."); }
                             shutdown.Complete();
                         }
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Whether this session ended because the TV turned off (standby, or the
+        /// service shutting down with sync on) and the owner asked for the lights
+        /// to go off then. Stop sync turns Enabled off and an area change bumps
+        /// the revision first, so both still restore.
+        /// </summary>
+        private bool TvTurnedOff(CancellationToken shutdownToken, int areaRevision)
+        {
+            return WhenTvOff == TvOffActions.Off && Control.Enabled
+                && areaRevision == Volatile.Read(ref _areaRevision)
+                && (_tvStandby || shutdownToken.IsCancellationRequested);
+        }
+
+        internal static IReadOnlyList<JObject> LightsOff(IReadOnlyList<JObject> previous)
+        {
+            var off = new List<JObject>(previous.Count);
+            foreach (JObject state in previous)
+                off.Add(new JObject { ["id"] = state["id"]?.DeepClone(), ["on"] = false });
+            return off;
         }
 
         private void WaitForPlayback(CancellationToken token, SessionTiming startup, bool requireCapture = true)
