@@ -57,6 +57,11 @@ describe('parseStatus', () => {
     expect(s.shapeDetected).toBe('cinema');
   });
 
+  it('knows every night comfort start, from 18:00 to 00:00', () => {
+    for (const h of ['18:00', '19:00', '20:00', '21:00', '22:00', '23:00', '00:00']) expect(parseStatus({ night_from: h }).nightFrom).toBe(h);
+    expect(parseStatus({ night_from: '17:00' }).nightFrom).toBe('off');
+  });
+
   it('reads bad JSON as empty instead of throwing', () => {
     const s = parseStatus({ areas: '[{', health: 'not json', latency: '{"total_ms":', light_limits: '{}', setup_bridges: 'null', scenes: '[1,' });
     expect(s.areas).toEqual([]);

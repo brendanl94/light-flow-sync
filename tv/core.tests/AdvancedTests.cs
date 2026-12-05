@@ -30,7 +30,7 @@ namespace LightFlowSync.Core.Tests
             JObject json = JObject.Parse(config.Serialize());
             json["tv"]["picture_shape"] = "imax";
             json["tv"]["active_from"] = "16:00";
-            json["tv"]["night_from"] = "21:00";
+            json["tv"]["night_from"] = "17:00";
             json["tv"]["dark_scenes"] = "spooky";
             json["tv"]["flash_limit"] = "maybe";
             json["tv"]["light_limits"] = new JObject
@@ -100,6 +100,12 @@ namespace LightFlowSync.Core.Tests
 
         [Theory]
         [InlineData("off", 23, false)]
+        [InlineData("18:00", 17, false)]
+        [InlineData("18:00", 18, true)]
+        [InlineData("18:00", 0, true)]
+        [InlineData("18:00", 6, false)]
+        [InlineData("21:00", 20, false)]
+        [InlineData("21:00", 21, true)]
         [InlineData("22:00", 21, false)]
         [InlineData("22:00", 22, true)]
         [InlineData("22:00", 3, true)]
@@ -118,6 +124,9 @@ namespace LightFlowSync.Core.Tests
             Assert.False(Advanced.ActiveHours.IsValid("21:00"));
             Assert.False(Advanced.ActiveHours.IsValid("18:30"));
             Assert.True(Advanced.NightComfort.IsValid("23:00"));
+            foreach (string h in new[] { "18:00", "19:00", "20:00", "21:00", "22:00", "00:00" }) Assert.True(Advanced.NightComfort.IsValid(h), h);
+            Assert.False(Advanced.NightComfort.IsValid("17:00"));
+            Assert.False(Advanced.NightComfort.IsValid("01:00"));
             Assert.False(Advanced.NightComfort.IsValid("1:00"));
             Assert.Equal(-1, Advanced.HourOf("24:00"));
         }
@@ -245,6 +254,65 @@ namespace LightFlowSync.Core.Tests
             Assert.Equal(.3, Peak(shaper.Apply(Grey(1, .5), 0, 1, 1, "follow", false, true, null)[0]), 3);
             for (int i = 1; i < 5; i++) shaper.Apply(Grey(1, .02), i * .04, 1, 1, "follow", false, true, null);
             Assert.True(Peak(shaper.Apply(Grey(1, 1), .24, 1, 1, "follow", false, true, null)[0]) < .3);
+        }
+
+        static double[] Linear(double[] srgb) { return srgb.Select(Colour.SrgbToLinear).ToArray(); }
+        static double[][] Lin(params double[][] linear) { return linear.Select(x => x.Select(Colour.LinearToSrgb).ToArray()).ToArray(); }
+
+        [Fact]
+        public void NightComfortTurnsWhiteIntoWarmWhiteAtTheSameBrightnessPeak()
+        {
+            double[] white = Linear(new OutputShaper().Apply(Lin(new[] { .5, .5, .5 }), 0, 1, 1, "follow", false, true, null)[0]);
+            // 2700 K at the dimmed peak (0.5 × 0.6).
+            Assert.Equal(.3, white[0], 3);
+            Assert.Equal(.3 * .397, white[1], 3);
+            Assert.Equal(.3 * .0953, white[2], 3);
+        }
+
+        [Fact]
+        public void NightComfortLeavesStrongColoursAndBlackAlone()
+        {
+            double[][] shaped = new OutputShaper().Apply(Lin(new[] { 1, .004, .002 }, new[] { .003, .01, .8 }, new[] { 0.0, 0, 0 }),
+                0, 1, 1, "follow", false, true, null).Select(Linear).ToArray();
+            // Dimmed by night comfort, and otherwise within 0.002 of the colour they were.
+            double[][] dimmed = { new[] { .6, .0024, .0012 }, new[] { .0018, .006, .48 } };
+            for (int i = 0; i < 2; i++)
+                for (int k = 0; k < 3; k++) Assert.InRange(shaped[i][k], dimmed[i][k] - .002, dimmed[i][k] + .002);
+            Assert.Equal(new[] { 0.0, 0, 0 }, shaped[2]);
+        }
+
+        [Fact]
+        public void NightComfortWarmsAPaleColourByHowWhiteItIs()
+        {
+            // Pale peach, like a misty film scene: smallest over largest is 0.7.
+            double[] peach = Linear(new OutputShaper().Apply(Lin(new[] { 1, .8, .7 }), 0, 1, 1, "follow", false, true, null)[0]);
+            Assert.Equal(.6, peach[0], 3);
+            Assert.Equal(.6 * (.8 + (.397 - .8) * .7), peach[1], 3);
+            Assert.Equal(.6 * (.7 + (.0953 - .7) * .7), peach[2], 3);
+        }
+
+        [Fact]
+        public void NightComfortFadesInAndOutOverAMinuteWhileStreaming()
+        {
+            var shaper = new OutputShaper();
+            double[][] white = Lin(new[] { .5, .5, .5 });
+            Assert.Equal(.5, Linear(shaper.Apply(white, 0, 1, 1, "follow", false, false, null)[0])[2], 3);
+            // It comes on mid-film: halfway after 30 s, all the way after 60 s
+            // (the first picture after the picture passed untouched only starts the clock).
+            double[] half = null;
+            for (int t = 1; t <= 31; t++) half = Linear(shaper.Apply(white, t, 1, 1, "follow", false, true, null)[0]);
+            Assert.Equal(.5 * .8, half[0], 3);
+            Assert.Equal(.4 * (1 + (.0953 - 1) * .5), half[2], 3);
+            double[] full = null;
+            for (int t = 32; t <= 61; t++) full = Linear(shaper.Apply(white, t, 1, 1, "follow", false, true, null)[0]);
+            Assert.Equal(.3 * .0953, full[2], 3);
+            // It goes off the same way, and then the picture passes untouched.
+            double[] going = null;
+            for (int t = 62; t <= 91; t++) going = Linear(shaper.Apply(white, t, 1, 1, "follow", false, false, null)[0]);
+            Assert.InRange(going[0], .38, .42);
+            double[][] after = null;
+            for (int t = 92; t <= 125; t++) after = shaper.Apply(white, t, 1, 1, "follow", false, false, null);
+            Assert.Same(white, after);
         }
 
         [Fact]

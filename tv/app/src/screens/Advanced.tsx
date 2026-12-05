@@ -64,7 +64,7 @@ export function Advanced({ status, go, calm, setCalm, theme, setTheme }: {
             tone={status.pictureShape === 'full' ? 'plain' : ''} onClick={() => go('shape')} />
           <Card id="active" title="Active hours" desc="When sync may run."
             value={activeLabel(status.activeFrom).short} tone={status.activeFrom === 'always' ? 'plain' : ''} onClick={() => go('active')} />
-          <Card id="night" title="Night comfort" desc="Dimmer and calmer late at night."
+          <Card id="night" title="Night comfort" desc="Dimmer, warmer and calmer at night."
             value={status.nightActive ? 'On now' : nightLabel(status.nightFrom).short} tone={status.nightFrom === 'off' ? 'plain' : ''} onClick={() => go('night')} />
           <Card id="theme" title="Appearance" desc={THEME_DESC[theme]} onClick={() => setTheme(NEXT_THEME[theme])}
             control={<span className="chip plain cycle"><Icon name="cycle" />{THEME_LABEL[theme]}</span>} />
@@ -113,7 +113,7 @@ export function FlashPicker({ status, client, back }: Props) {
   return (
     <Picker eyebrow="Flash limiter" title="Soften sudden flashes"
       text="Explosions and cuts to white can light the room in an instant. The limiter takes the edge off."
-      note={status.nightFrom !== 'off' ? <p className="note">Night comfort turns it on by itself late at night.</p> : undefined}
+      note={status.nightFrom !== 'off' ? <p className="note">Night comfort turns it on by itself at night.</p> : undefined}
       choices={FLASH_LIMITS.map((v) => ({ value: v, ...FLASH[v], tag: v === 'off' ? 'Default' : undefined }))} current={status.flashLimit}
       onChoose={(v) => { if (v !== status.flashLimit) client.command({ flash_limit: v }); back(); }} />
   );
@@ -138,8 +138,8 @@ export function ActivePicker({ status, client, back }: Props) {
 
 export function NightPicker({ status, client, back }: Props) {
   return (
-    <Picker eyebrow="Night comfort" title="Calmer late at night"
-      text="Lights are 40 % dimmer and sudden flashes are softened, until 6:00."
+    <Picker eyebrow="Night comfort" title="Easier on the eyes at night"
+      text="Lights are 40 % dimmer, white turns warm, and sudden flashes are softened, until 6:00."
       choices={NIGHT_FROM.map((v) => ({ value: v, ...nightLabel(v), tag: v === 'off' ? 'Default' : undefined }))} current={status.nightFrom}
       onChoose={(v) => { if (v !== status.nightFrom) client.command({ night_from: v }); back(); }} />
   );

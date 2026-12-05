@@ -20,6 +20,9 @@ All notable changes to Light Flow Sync are listed here. The format follows
 - The README's "What's next" list now covers other TV brands (LG, Google TV, Android TV,
   Philips) and other lights as open questions. The installer idea is gone, since
   Apps2Samsung already installs in a few clicks.
+- **Night comfort** can start from 18:00, 19:00, 20:00 or 21:00 as well as 22:00, 23:00
+  and 00:00, and now also turns white and pale light warm (2700 K) while strong colours
+  keep their hue. Coming on or going off during a film, it fades over a minute.
 
 ### Removed
 
