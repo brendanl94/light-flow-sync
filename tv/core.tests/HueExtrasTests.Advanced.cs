@@ -497,6 +497,8 @@ namespace LightFlowSync.Core.Tests
             Assert.Equal(new[] { false, false }, Shown().Select(s => (bool)s["on"]));
             Assert.Equal(100, sync.DimmerLevel);   // no switch steers sync: the level goes back to full
 
+            sync.SetDimmerSwitch(Lounge + ":on," + Bedroom + ":on");
+            Assert.Equal(new[] { true, true }, Shown().Select(s => (bool)s["on"]));
             Assert.Throws<ConfigurationException>(() => sync.SetDimmerSwitch(Lounge + ":maybe"));
             Assert.Throws<ConfigurationException>(() => sync.SetDimmerSwitch("dddddddd-0000-4000-8000-000000000009:on"));
         }

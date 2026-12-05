@@ -66,9 +66,6 @@ export function Advanced({ status, go, calm, setCalm, theme, setTheme }: {
             value={activeLabel(status.activeFrom).short} tone={status.activeFrom === 'always' ? 'plain' : ''} onClick={() => go('active')} />
           <Card id="night" title="Night comfort" desc="Dimmer, warmer and calmer at night."
             value={status.nightActive ? 'On now' : nightLabel(status.nightFrom).short} tone={status.nightFrom === 'off' ? 'plain' : ''} onClick={() => go('night')} />
-          <Card id="dimmer" title="Dimmer switch" desc={status.dimmerSwitch ? `${status.dimmerSwitchName} steers sync.` : 'Dim or stop sync from the wall.'}
-            value={status.dimmerSwitch ? `${status.dimmerLevel} %` : 'Off'} tone={status.dimmerSwitch ? '' : 'plain'}
-            onClick={() => go('dimmer')} />
           <Card id="theme" title="Appearance" desc={THEME_DESC[theme]} onClick={() => setTheme(NEXT_THEME[theme])}
             control={<span className="chip plain cycle"><Icon name="cycle" />{THEME_LABEL[theme]}</span>} />
           <Card id="calm" title="Reduce motion" desc="Screens change without animation." onClick={() => setCalm(!calm)} pressed={calm}
@@ -145,30 +142,6 @@ export function NightPicker({ status, client, back }: Props) {
       text="Lights are 40 % dimmer, white turns warm, and sudden flashes are softened, until 6:00."
       choices={NIGHT_FROM.map((v) => ({ value: v, ...nightLabel(v), tag: v === '18:00' ? 'Default' : undefined }))} current={status.nightFrom}
       onChoose={(v) => { if (v !== status.nightFrom) client.command({ night_from: v }); back(); }} />
-  );
-}
-
-export function DimmerPicker({ status, client, back }: Props) {
-  useEffect(() => {
-    client.command({ health_refresh: 'true' });
-  }, [client]);
-  const found = status.switches ?? [];
-  // A chosen switch the bridge no longer lists stays on show, so it can be turned off.
-  const chosen = status.dimmerSwitch && !found.some((s) => s.id === status.dimmerSwitch)
-    ? [{ id: status.dimmerSwitch, name: status.dimmerSwitchName }] : [];
-  const note = status.switches === null ? <p className="note">Looking for dimmer switches on your bridge…</p>
-    : !found.length ? <p className="note warn">No Hue dimmer switch found on your bridge. Add one in the Hue app.</p>
-    : undefined;
-  return (
-    <Picker eyebrow="Dimmer switch" title="Steer sync from the wall"
-      text="While sync runs, brighten and dim step its brightness, and Off stops sync and turns the lights off. When sync is off, the switch works as usual."
-      note={note}
-      choices={[
-        { value: 'off', title: 'Off', desc: 'Dimmer switches do not change sync.', tag: 'Default' },
-        ...[...found, ...chosen].map((s) => ({ value: s.id, title: s.name, desc: 'Hue dimmer switch' })),
-      ]}
-      current={status.dimmerSwitch || 'off'}
-      onChoose={(v) => { if (v !== (status.dimmerSwitch || 'off')) client.command({ dimmer_switch: v }); back(); }} />
   );
 }
 

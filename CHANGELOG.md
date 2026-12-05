@@ -8,10 +8,11 @@ All notable changes to Light Flow Sync are listed here. The format follows
 
 ### Added
 
-- **Dimmer switch** (Advanced): choose a Hue dimmer switch to steer sync. While sync runs,
-  brighten and dim step its brightness down to 10 % and back, and Off (or the power
-  button) stops sync and turns the lights off. The step is kept for next time. When sync
-  is off, the switch works as usual.
+- **Dimmer switches steer sync.** While sync runs, brighten and dim step its brightness
+  down to 10 % and back, and Off (or the power button) stops sync and turns the lights
+  off. The step is kept for next time. Every dimmer switch on the bridge does this, except
+  one set up in the Hue app only for other rooms; each can be turned on or off under
+  **Lights and accessories**. When sync is off, the switch works as usual.
 - **Supported devices** (`docs/supported-devices.md`): the supported Samsung TVs (Q60D
   2024, Q70B 2022), Hue Bridges (Pro and second generation) and lights, what a TV needs,
   and how to check yours. The README and the install guide link to it.

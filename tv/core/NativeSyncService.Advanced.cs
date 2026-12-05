@@ -146,6 +146,14 @@ namespace LightFlowSync.Core
         /// </summary>
         public void SetDimmerSwitch(string value)
         {
+            // Several changes may come together: "<id>:on,<id>:off".
+            if (value != null && value.IndexOf(',') >= 0)
+            {
+                string[] changes = value.Split(',');
+                if (changes.Length > 20) throw new ConfigurationException("Unknown dimmer switch setting.");
+                foreach (string change in changes) SetDimmerSwitch(change);
+                return;
+            }
             int colon = value?.LastIndexOf(':') ?? -1;
             string id = colon > 0 ? value.Substring(0, colon).ToLowerInvariant() : null, state = colon > 0 ? value.Substring(colon + 1) : null;
             if (!TvSettings.IsResourceId(id) || (state != "on" && state != "off")) throw new ConfigurationException("Unknown dimmer switch setting.");

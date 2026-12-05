@@ -113,17 +113,17 @@ describe('parseStatus', () => {
     expect(parseStatus({ light_colours: 'ff0000,red' }).lightColours).toEqual([]);
   });
 
-  it('reads the dimmer switch, its step and the bridge switches', () => {
+  it('reads the dimmer switches and the step they left sync at', () => {
     const none = parseStatus({});
-    expect(none.dimmerSwitch).toBe('');
     expect(none.dimmerLevel).toBe(100);
     expect(none.switches).toBeNull();
-    const s = parseStatus({ dimmer_switch: 'sw', dimmer_switch_name: 'Hall', dimmer_level: '45', switches: '[{"id":"sw","name":"Hall"},{"name":"no id"},{"id":"x"}]' });
-    expect(s.dimmerSwitch).toBe('sw');
-    expect(s.dimmerSwitchName).toBe('Hall');
+    const s = parseStatus({ dimmer_level: '45', switches: '[{"id":"sw","name":"Hall","on":false,"battery":130,"low":true},{"name":"no id"},{"id":"x"}]' });
     expect(s.dimmerLevel).toBe(45);
-    expect(s.switches).toEqual([{ id: 'sw', name: 'Hall' }, { id: 'x', name: 'Dimmer switch' }]);
-    expect(parseStatus({ dimmer_switch: 'off', dimmer_level: '5' })).toMatchObject({ dimmerSwitch: '', dimmerLevel: 100 });
+    expect(s.switches).toEqual([
+      { id: 'sw', name: 'Hall', on: false, battery: 100, low: true },
+      { id: 'x', name: 'Dimmer switch', on: true, battery: null, low: false },
+    ]);
+    expect(parseStatus({ dimmer_level: '5' }).dimmerLevel).toBe(100);
     expect(parseStatus({ dimmer_level: '33.5' }).dimmerLevel).toBe(100);
     expect(parseStatus({ switches: '[]' }).switches).toEqual([]);
   });

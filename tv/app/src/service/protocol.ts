@@ -62,8 +62,8 @@ export type LightHealth = { index: number; name: string; product: string; link: 
 export type Accessory = { name: string; battery: number; low: boolean };
 export type Health = { lights: LightHealth[]; accessories: Accessory[]; bridgeUpdate: UpdateState };
 export type Scene = { id: string; name: string; room: string };
-/** A Hue dimmer switch on the bridge, which can steer sync. */
-export type DimmerSwitch = { id: string; name: string };
+/** A Hue dimmer switch on the bridge, and whether it steers sync. Battery is null when the bridge does not say. */
+export type DimmerSwitch = { id: string; name: string; on: boolean; battery: number | null; low: boolean };
 
 export interface Setup {
   context: string;
@@ -120,10 +120,7 @@ export interface Status {
   /** "HH:mm" when the active hours open; empty when they never close. */
   syncStarts: string;
   nightActive: boolean;
-  /** The dimmer switch that steers sync, by bridge device id; empty when none. */
-  dimmerSwitch: string;
-  dimmerSwitchName: string;
-  /** The step the switch set, 10 to 100 %. */
+  /** The step the dimmer switches left sync's brightness at, 10 to 100 %. */
   dimmerLevel: number;
   /** The bridge's dimmer switches. Null until the service has read them. */
   switches: DimmerSwitch[] | null;
@@ -222,7 +219,9 @@ function limit(item: unknown): LightLimit | null {
 }
 
 function dimmerSwitch(item: unknown): DimmerSwitch | null {
-  return isRecord(item) && typeof item.id === 'string' && item.id ? { id: item.id, name: text(item.name) || 'Dimmer switch' } : null;
+  if (!isRecord(item) || typeof item.id !== 'string' || !item.id) return null;
+  const battery = Number.isInteger(item.battery) ? Math.max(0, Math.min(100, item.battery as number)) : null;
+  return { id: item.id, name: text(item.name) || 'Dimmer switch', on: item.on !== false, battery, low: item.low === true };
 }
 
 function level(value: string | undefined): number {
@@ -286,8 +285,6 @@ export function parseStatus(p: Pairs): Status {
     shapeDetected: p.shape_detected ? oneOf<DetectedShape | ''>(p.shape_detected, DETECTED_SHAPES, '') || null : null,
     syncStarts: p.sync_starts || '',
     nightActive: p.night_active === 'true',
-    dimmerSwitch: p.dimmer_switch && p.dimmer_switch !== 'off' ? p.dimmer_switch : '',
-    dimmerSwitchName: p.dimmer_switch && p.dimmer_switch !== 'off' ? p.dimmer_switch_name || 'Dimmer switch' : '',
     dimmerLevel: level(p.dimmer_level),
     switches: p.switches === undefined ? null : list('switches', p.switches, dimmerSwitch) ?? NONE,
     latency: cached('latency', p.latency, latency),

@@ -82,19 +82,25 @@ describe('ServiceClient', () => {
     expect(client.getSnapshot().status?.colourMode).toBe('average');
   });
 
-  it('shows a chosen dimmer switch by name at once, and Off without its step', async () => {
+  it('shows a dimmer switch turned on or off at once, and the reply has the last word', async () => {
     const service = new FakeService();
     const client = new ServiceClient(service);
     client.start();
-    service.answer({ ...READY, switches: '[{"id":"sw","name":"Hall dimmer"}]' });
+    const both = '[{"id":"sw","name":"Hall","on":true},{"id":"bed","name":"Bed","on":false}]';
+    service.answer({ ...READY, switches: both });
     await flush();
-    client.command({ dimmer_switch: 'sw' });
-    expect(client.getSnapshot().status).toMatchObject({ dimmerSwitch: 'sw', dimmerSwitchName: 'Hall dimmer' });
+    client.command({ dimmer_switch: 'sw:off' });
+    expect(client.getSnapshot().status?.switches?.map((d) => d.on)).toEqual([false, false]);
+    client.command({ dimmer_switch: 'bed:on' });
+    expect(client.getSnapshot().status?.switches?.map((d) => d.on)).toEqual([false, true]);
+    client.command({ dimmer_switch: 'sw:on' });
     await vi.advanceTimersByTimeAsync(POLL_MS);
-    service.answer({ ...READY, switches: '[{"id":"sw","name":"Hall dimmer"}]', dimmer_switch: 'sw', dimmer_switch_name: 'Hall dimmer', dimmer_level: '60' });
+    // Both changes go together, the latest for each switch.
+    expect(service.last.dimmer_switch).toBe('sw:on,bed:on');
+    // The reply has the last word.
+    service.answer({ ...READY, switches: '[{"id":"sw","name":"Hall","on":false},{"id":"bed","name":"Bed","on":true}]' });
     await flush();
-    client.command({ dimmer_switch: 'off' });
-    expect(client.getSnapshot().status).toMatchObject({ dimmerSwitch: '', dimmerLevel: 100 });
+    expect(client.getSnapshot().status?.switches?.map((d) => d.on)).toEqual([false, true]);
   });
 
   it('forgets a setup step when a reset gives the service a new context', async () => {
