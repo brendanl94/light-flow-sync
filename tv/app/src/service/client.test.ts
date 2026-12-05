@@ -82,6 +82,21 @@ describe('ServiceClient', () => {
     expect(client.getSnapshot().status?.colourMode).toBe('average');
   });
 
+  it('shows a chosen dimmer switch by name at once, and Off without its step', async () => {
+    const service = new FakeService();
+    const client = new ServiceClient(service);
+    client.start();
+    service.answer({ ...READY, switches: '[{"id":"sw","name":"Hall dimmer"}]' });
+    await flush();
+    client.command({ dimmer_switch: 'sw' });
+    expect(client.getSnapshot().status).toMatchObject({ dimmerSwitch: 'sw', dimmerSwitchName: 'Hall dimmer' });
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    service.answer({ ...READY, switches: '[{"id":"sw","name":"Hall dimmer"}]', dimmer_switch: 'sw', dimmer_switch_name: 'Hall dimmer', dimmer_level: '60' });
+    await flush();
+    client.command({ dimmer_switch: 'off' });
+    expect(client.getSnapshot().status).toMatchObject({ dimmerSwitch: '', dimmerLevel: 100 });
+  });
+
   it('forgets a setup step when a reset gives the service a new context', async () => {
     const { service, client } = await connected();
     client.setupAction('discover');

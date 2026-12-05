@@ -105,6 +105,8 @@ export class MockTransport implements Transport {
   private nightFrom = 'off';
   private darkScenes = 'follow';
   private flashLimit = 'off';
+  private dimmerSwitch = '';
+  private dimmerLevel = 100;
   private limits: { index: number; max: number; min: number }[] = [];
   private scenesRead = false;
   private identify = 'stop';
@@ -153,6 +155,8 @@ export class MockTransport implements Transport {
       this.darkScenes = 'glow';
       this.flashLimit = 'on';
       this.limits = [{ index: 0, max: 60, min: 10 }, { index: 2, max: 100, min: 5 }];
+      this.dimmerSwitch = 'sw-1';
+      this.dimmerLevel = 60;
     } else if (scenario === 'many') {
       this.enabled = true;
       this.state = 'streaming';
@@ -241,6 +245,14 @@ export class MockTransport implements Transport {
     }
   }
 
+  /** ?switches=none shows a bridge without a dimmer switch. The many scenario's names are long. */
+  private switches(): { id: string; name: string }[] {
+    if (this.params.get('switches') === 'none') return [];
+    return this.scenario === 'many'
+      ? [{ id: 'sw-1', name: 'Living room dimmer by the sofa and the window' }, { id: 'sw-2', name: 'Hallway dimmer switch' }]
+      : [{ id: 'sw-1', name: 'Living room dimmer' }, { id: 'sw-2', name: 'Bedroom dimmer' }];
+  }
+
   private health(): string {
     const area = this.areas.find((a) => a.id === this.areaId);
     if (!area) return '';
@@ -315,6 +327,8 @@ export class MockTransport implements Transport {
         if (q.night_from) this.nightFrom = q.night_from;
         if (q.dark_scenes) this.darkScenes = q.dark_scenes;
         if (q.flash_limit) this.flashLimit = q.flash_limit;
+        if (q.dimmer_switch === 'off') { this.dimmerSwitch = ''; this.dimmerLevel = 100; }
+        else if (q.dimmer_switch && this.switches().some((s) => s.id === q.dimmer_switch)) this.dimmerSwitch = q.dimmer_switch;
         if (q.light_limit) {
           const [index = 0, max = 100, min = 0] = q.light_limit.split(':').map(Number);
           this.limits = [...this.limits.filter((l) => l.index !== index), ...(max === 100 && min === 0 ? [] : [{ index, max, min }])].sort((a, b) => a.index - b.index);
@@ -375,6 +389,13 @@ export class MockTransport implements Transport {
     reply.dark_scenes = this.darkScenes;
     reply.flash_limit = this.flashLimit;
     reply.light_limits = JSON.stringify(this.limits);
+    if (this.stage === 'ready') reply.switches = JSON.stringify(this.switches());
+    const dimmer = this.switches().find((s) => s.id === this.dimmerSwitch);
+    if (dimmer) {
+      reply.dimmer_switch = dimmer.id;
+      reply.dimmer_switch_name = dimmer.name;
+    }
+    if (this.dimmerLevel !== 100) reply.dimmer_level = String(this.dimmerLevel);
     // ?sunset=none shows a bridge without a location.
     reply.sunset_known = this.params.get('sunset') === 'none' ? 'false' : 'true';
     if (this.pictureShape === 'auto') reply.shape_detected = 'four_three';

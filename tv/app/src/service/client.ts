@@ -32,7 +32,7 @@ const RELEASE_TIMEOUT_MS = 1500;
 /** After asking the TV to close the launcher, how long before deciding it is still open. */
 const STILL_OPEN_MS = 600;
 // Settings the screens show as chosen at once, before the service confirms them.
-const SETTINGS = ['colour_mode', 'response_mode', 'brightness', 'when_tv_off', 'when_still', 'picture_shape', 'active_from', 'night_from', 'dark_scenes', 'flash_limit', 'tv_off_scene'];
+const SETTINGS = ['colour_mode', 'response_mode', 'brightness', 'when_tv_off', 'when_still', 'picture_shape', 'active_from', 'night_from', 'dark_scenes', 'flash_limit', 'tv_off_scene', 'dimmer_switch'];
 
 function samePairs(a: Pairs, b: Pairs): boolean {
   const keys = Object.keys(a);
@@ -132,6 +132,11 @@ export class ServiceClient {
     if (pairs.tv_off_scene !== undefined) {
       const name = this.snapshot.status?.scenes?.find((s) => s.id === pairs.tv_off_scene)?.name;
       if (name) this.expected.tv_off_scene_name = name;
+    }
+    if (pairs.dimmer_switch !== undefined) {
+      const name = this.snapshot.status?.switches?.find((s) => s.id === pairs.dimmer_switch)?.name;
+      if (name) this.expected.dimmer_switch_name = name;
+      if (pairs.dimmer_switch === 'off') this.expected.dimmer_level = '100';
     }
     if (this.lastReply) this.set({ ...this.snapshot, status: parseStatus({ ...this.lastReply, ...this.expected }) });
   }
@@ -290,6 +295,7 @@ export class ServiceClient {
       if (key in this.expected && this.expected[key] === sent[key]) {
         delete this.expected[key];
         if (key === 'tv_off_scene') delete this.expected.tv_off_scene_name;
+        if (key === 'dimmer_switch') { delete this.expected.dimmer_switch_name; delete this.expected.dimmer_level; }
         settled = true;
       }
     }

@@ -62,6 +62,8 @@ export type LightHealth = { index: number; name: string; product: string; link: 
 export type Accessory = { name: string; battery: number; low: boolean };
 export type Health = { lights: LightHealth[]; accessories: Accessory[]; bridgeUpdate: UpdateState };
 export type Scene = { id: string; name: string; room: string };
+/** A Hue dimmer switch on the bridge, which can steer sync. */
+export type DimmerSwitch = { id: string; name: string };
 
 export interface Setup {
   context: string;
@@ -118,6 +120,13 @@ export interface Status {
   /** "HH:mm" when the active hours open; empty when they never close. */
   syncStarts: string;
   nightActive: boolean;
+  /** The dimmer switch that steers sync, by bridge device id; empty when none. */
+  dimmerSwitch: string;
+  dimmerSwitchName: string;
+  /** The step the switch set, 10 to 100 %. */
+  dimmerLevel: number;
+  /** The bridge's dimmer switches. Null until the service has read them. */
+  switches: DimmerSwitch[] | null;
   latency: Latency | null;
   setup: Setup;
 }
@@ -212,6 +221,15 @@ function limit(item: unknown): LightLimit | null {
     : null;
 }
 
+function dimmerSwitch(item: unknown): DimmerSwitch | null {
+  return isRecord(item) && typeof item.id === 'string' && item.id ? { id: item.id, name: text(item.name) || 'Dimmer switch' } : null;
+}
+
+function level(value: string | undefined): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 10 && n <= 100 ? n : 100;
+}
+
 function latency(json: string): Latency | null {
   const l: unknown = JSON.parse(json);
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -268,6 +286,10 @@ export function parseStatus(p: Pairs): Status {
     shapeDetected: p.shape_detected ? oneOf<DetectedShape | ''>(p.shape_detected, DETECTED_SHAPES, '') || null : null,
     syncStarts: p.sync_starts || '',
     nightActive: p.night_active === 'true',
+    dimmerSwitch: p.dimmer_switch && p.dimmer_switch !== 'off' ? p.dimmer_switch : '',
+    dimmerSwitchName: p.dimmer_switch && p.dimmer_switch !== 'off' ? p.dimmer_switch_name || 'Dimmer switch' : '',
+    dimmerLevel: level(p.dimmer_level),
+    switches: p.switches === undefined ? null : list('switches', p.switches, dimmerSwitch) ?? NONE,
     latency: cached('latency', p.latency, latency),
     setup: {
       context: p.setup_context || '',

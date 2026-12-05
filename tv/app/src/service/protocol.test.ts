@@ -108,6 +108,21 @@ describe('parseStatus', () => {
     expect(parseStatus({ light_colours: 'ff0000,red' }).lightColours).toEqual([]);
   });
 
+  it('reads the dimmer switch, its step and the bridge switches', () => {
+    const none = parseStatus({});
+    expect(none.dimmerSwitch).toBe('');
+    expect(none.dimmerLevel).toBe(100);
+    expect(none.switches).toBeNull();
+    const s = parseStatus({ dimmer_switch: 'sw', dimmer_switch_name: 'Hall', dimmer_level: '45', switches: '[{"id":"sw","name":"Hall"},{"name":"no id"},{"id":"x"}]' });
+    expect(s.dimmerSwitch).toBe('sw');
+    expect(s.dimmerSwitchName).toBe('Hall');
+    expect(s.dimmerLevel).toBe(45);
+    expect(s.switches).toEqual([{ id: 'sw', name: 'Hall' }, { id: 'x', name: 'Dimmer switch' }]);
+    expect(parseStatus({ dimmer_switch: 'off', dimmer_level: '5' })).toMatchObject({ dimmerSwitch: '', dimmerLevel: 100 });
+    expect(parseStatus({ dimmer_level: '33.5' }).dimmerLevel).toBe(100);
+    expect(parseStatus({ switches: '[]' }).switches).toEqual([]);
+  });
+
   it('gives back the same objects while a field does not change', () => {
     const reply = { areas: '[{"id":"a","name":"Den"}]', health: '{"lights":[]}', scenes: '[]', light_colours: 'ff0000' };
     const a = parseStatus(reply);

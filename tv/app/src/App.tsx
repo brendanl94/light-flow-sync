@@ -14,12 +14,12 @@ import { Help } from './screens/Help';
 import { Boot } from './screens/Boot';
 import { Diagnostics, Messages } from './screens/Diagnostics';
 import { ResetConfirm } from './screens/ResetConfirm';
-import { ActivePicker, Advanced, DarkPicker, FlashPicker, LightLimitPicker, LightLimits, NightPicker, ShapePicker } from './screens/Advanced';
+import { ActivePicker, Advanced, DarkPicker, DimmerPicker, FlashPicker, LightLimitPicker, LightLimits, NightPicker, ShapePicker } from './screens/Advanced';
 import { reportContext } from './dev/report';
 import { PatternScreen } from './dev/Pattern';
 
 export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'tvoff' | 'scene' | 'still' | 'lights' | 'help' | 'diagnostics'
-  | 'messages' | 'reset' | 'advanced' | 'limits' | 'limit' | 'shape' | 'dark' | 'flash' | 'active' | 'night' | 'pattern';
+  | 'messages' | 'reset' | 'advanced' | 'limits' | 'limit' | 'shape' | 'dark' | 'flash' | 'active' | 'night' | 'dimmer' | 'pattern';
 
 // The Back hint names the screen Back returns to: the one under the screen on show.
 const BACK_TO: Partial<Record<Route, string>> = {
@@ -71,6 +71,7 @@ const SCREENS: Partial<Record<Route, (c: Ctx) => ReactNode>> = {
   flash: (c) => <FlashPicker key="flash" status={c.status} client={c.client} back={c.back} />,
   active: (c) => <ActivePicker key="active" status={c.status} client={c.client} back={c.back} />,
   night: (c) => <NightPicker key="night" status={c.status} client={c.client} back={c.back} />,
+  dimmer: (c) => <DimmerPicker key="dimmer" status={c.status} client={c.client} back={c.back} />,
   diagnostics: (c) => <Diagnostics key="diagnostics" snapshot={c.snapshot} go={c.go} />,
   messages: (c) => <Messages key="messages" snapshot={c.snapshot} />,
   reset: (c) => <ResetConfirm key="reset" client={c.client} back={c.back} pending={c.snapshot.setupPending} />,
@@ -248,7 +249,7 @@ export function App({ client }: { client: ServiceClient }) {
     engine: status && [status.enabled, status.sending, status.colourMode, status.responseMode, status.brightness, status.whenTvOff, status.whenStill].join(' '),
     advanced: status && [status.pictureShape, status.activeFrom, status.nightFrom, status.darkScenes, status.flashLimit,
       JSON.stringify(status.lightLimits), 'sunset=' + status.sunsetKnown, 'shape=' + status.shapeDetected, 'starts=' + status.syncStarts,
-      'night=' + status.nightActive].join(' '),
+      'night=' + status.nightActive, 'dimmer=' + (status.dimmerSwitch ? status.dimmerLevel : 'off')].join(' '),
     lightColours: status?.lightColours.join(','),
     appearance: theme + ' calm=' + (readSetting(STORAGE.calm) ?? 'unset') + ' stored=' + (readSetting(STORAGE.theme) ?? 'unset'),
     latency: status?.latency,
