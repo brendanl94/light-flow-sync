@@ -11,7 +11,7 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 <a href="https://github.com/vinaybothra/light-flow-sync/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/vinaybothra/light-flow-sync/ci.yml?branch=main&label=CI"></a>
 <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22c55e"></a>
 <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-f59e0b">
-<img alt="Runs on Tizen 9" src="https://img.shields.io/badge/Tizen-9.0-1428a0">
+<a href="docs/supported-devices.md"><img alt="Supported devices" src="https://img.shields.io/badge/Samsung%20TV-supported%20devices-1428a0"></a>
 <img alt="Hue Entertainment API" src="https://img.shields.io/badge/Hue-Entertainment%20API-7c3aed">
 <a href="#support-the-project"><img alt="Buy me a coffee" src="https://img.shields.io/badge/%E2%98%95%20Buy%20me%20a%20coffee-support-ffdd00"></a>
 </p>
@@ -40,14 +40,14 @@ An app that runs on the TV itself. No HDMI sync box, no camera, no subscription.
 </div>
 
 > [!NOTE]
-> **Early development.** The engine and the launcher build into one installable package,
-> and it has run on one 2024 TV. Expect rough edges, and
+> **Early development.** Expect rough edges. See the
+> [supported devices](docs/supported-devices.md), and
 > [tell us how it goes on yours](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml).
 
 > [!IMPORTANT]
-> **Light Flow Sync is built by one person, in spare time, on one TV.** It is free, with no
-> ads, no account and no tracking, and it can only grow with your support: every new TV it
-> works on has to be bought or borrowed and tested by hand. If it saved you a sync box,
+> **Light Flow Sync is free and open source,** with no ads, no account and no tracking,
+> and it can only grow with your support: every new TV it
+> works on has to be bought or borrowed and set up by hand. If it saved you a sync box,
 > **[❤ sponsor it on GitHub](https://github.com/sponsors/vinaybothra)** or **[☕ buy me a coffee](https://buy.polar.sh/polar_cl_RYFwBrxlDU47v4LEdUtZPtacWpb6weADnyRZl0MqRwI)** and help fund
 > [what comes next](#whats-next).
 
@@ -96,18 +96,20 @@ flowchart LR
 
 ### You need
 
-| | Requirement | Tested with |
-| --- | --- | --- |
-| 📺 | A Samsung TV whose video processor exposes the colour sampler, with Developer Mode on | 2024 Q60D, Tizen 9.0 |
-| 🌉 | A Hue Bridge with an entertainment area created in the Hue app | Hue Bridge Pro (`BSB003`) |
-| 💻 | A computer on the same network to install the package | macOS |
+| | Requirement |
+| --- | --- |
+| 📺 | A supported Samsung TV, with Developer Mode on |
+| 🌉 | A Hue Bridge Pro or Hue Bridge (second generation), with an entertainment area created in the Hue app |
+| 💻 | A Mac, Windows or Linux computer on the same network, to install the package |
+
+The TVs, bridges and lights are listed in [supported devices](docs/supported-devices.md).
 
 ### Install
 
 Install it once with [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), a free
 installer for Samsung TVs. The [install guide](docs/install.md) walks through each step:
 
-1. Turn on Developer Mode on the TV, with your computer's IP address, and restart the TV.
+1. Turn on Developer Mode on the TV: in **Apps**, open **App Settings** at the very bottom, type **1 2 3 4 5**, switch it on with your computer's IP address, and restart the TV.
 2. Get Apps2Samsung for Mac, Windows or Linux.
 3. With Apps2Samsung installed, use these two buttons. The first adds the signed Light Flow
    Sync list (check the key fingerprint in the [guide](docs/install.md#3-add-the-light-flow-sync-list)
@@ -304,6 +306,8 @@ them. Every command and safety check is described in
 | [`tv/packaging/`](tv/packaging) | Builds the launcher and the service into one `.wgt` package |
 | [`hue/`](hue) | Legacy Python reference of the protocol. The tests use it as a mock bridge and to generate their fixtures |
 | [`tools/bridge-probe/`](tools/bridge-probe) | Command-line check of a bridge's Entertainment API: pairing, areas, a test stream |
+| [`docs/install.md`](docs/install.md) | Installing, updating and removing the app |
+| [`docs/supported-devices.md`](docs/supported-devices.md) | The supported TVs, Hue Bridges and lights |
 | [`docs/architecture.md`](docs/architecture.md) | How the system is designed and why |
 | [`docs/development.md`](docs/development.md) | Toolchain, conventions and how to run things |
 | [`tv/THIRD_PARTY_NOTICES.md`](tv/THIRD_PARTY_NOTICES.md) | Third-party code in the engine and its licenses |
@@ -393,8 +397,9 @@ instead.
 
 <br>
 
-If your Samsung TV runs Tizen and its video processor exposes the colour sampler, it
-should. It has been tested on one 2024 model so far. Try it and
+If it is in the [supported devices](docs/supported-devices.md), yes. If not, it may
+still work: a Samsung TV with Tizen 5.0 or newer whose video processor exposes the colour
+sampler should. Try it and
 [file a compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml),
 whether it works or not.
 
@@ -427,9 +432,8 @@ part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Support the project
 
-Light Flow Sync is free and stays free, with no ads, no account and no tracking. It is
-built by one person, and the next steps cost real money: TVs to test on, and the time to
-make it work on each of them. If it saved you a sync box or a subscription, your support
+Light Flow Sync is free and stays free, with no ads, no account and no tracking. The next
+steps cost real money: TVs to test on, and the time to make it work on each of them. If it saved you a sync box or a subscription, your support
 is what decides how far it goes.
 
 <p>
@@ -444,16 +448,20 @@ is what decides how far it goes.
 
 ### What's next
 
-Planned next, roughly in order. Support decides how soon each one arrives; a 👍 on its
-issue helps decide which comes first.
+Ideas for what comes next. Support decides how soon each one arrives; a 👍 on its issue
+helps decide which comes first.
 
-| Idea | What it would add |
-| --- | --- |
-| 📺 **More Samsung TVs** | Tested and tuned on more models and years, starting with 2022 to 2025 TVs. Each one has to be bought or borrowed |
-| 🧩 **One-click installer** | Our own installer for Mac and Windows that does every step for you. Today Apps2Samsung does the job in a few steps ([install guide](docs/install.md)) |
-| ⚡ **Smoother colours** | More readings a second on TVs that allow it, and better tuning for Game Mode |
-| 🌐 **Other TV brands** | Find out whether the same idea can work on LG (webOS) and Google TV |
-| 💡 **More than Hue** | Look at other lights, such as WLED strips |
+| | Idea | What it would add |
+| --- | --- | --- |
+| 📺 | **More Samsung TVs** | Support for more models and years, starting with 2022 to 2025 TVs. Each one has to be bought or borrowed |
+| ⚡ | **Smoother colours** | More readings a second on TVs that allow it, and better tuning for Game Mode |
+| 🌐 | **Other TV brands** | Sync on LG (webOS), Google TV, Android TV and Philips TVs, which people keep asking for |
+| 💡 | **More lights** | Other light strips and lamps besides Hue, such as WLED |
+
+> [!NOTE]
+> **Other TV brands** and **More lights** are open questions. Each platform decides what an
+> app may see of the picture, and nobody knows yet whether these can work. They will be
+> looked into, with no promise that they will happen.
 
 Not in a position to give? A ⭐ on the repository, or a
 [compatibility report](https://github.com/vinaybothra/light-flow-sync/issues/new?template=tv_compatibility.yml)
