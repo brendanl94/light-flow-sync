@@ -226,7 +226,7 @@ screen names where it goes.
 | **Flash limiter** | Off | **On**: a sudden full-screen flash brightens over about 400 ms instead of at once. Colour still changes at once, and nothing slows a fall to dark |
 | **Picture shape** | Full screen | **Cinema** reads inside bars above and below (up to 2.76:1). **4:3** reads inside bars at the sides. **Auto** finds the bars itself, and a dark scene is never taken for bars |
 | **Active hours** | Always | **After sunset** (from the bridge's location) or **from 17:00, 18:00, 19:00 or 20:00**, until 05:00. Outside them, sync waits and leaves your lights alone, and Home says when it starts. At 05:00 the lights are restored, even while a still-picture effect plays |
-| **Night comfort** | Off | **From 22:00, 23:00 or 00:00** until 06:00: 40 % dimmer, with the flash limiter on |
+| **Night comfort** | Off | **From 18:00, 19:00, 20:00, 21:00, 22:00, 23:00 or 00:00** until 06:00: 40 % dimmer, white and pale light turned warm (2700 K) while strong colours keep their hue, and the flash limiter on. It fades in and out over a minute |
 | **Appearance** | Auto | Auto, Light or Dark. Auto is light from 07:00 to 19:00 |
 | **Reduce motion** | Off | **On**: screens change without animation |
 
