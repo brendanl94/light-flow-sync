@@ -210,6 +210,30 @@ namespace LightFlowSync.Core
             get { return _flashLimit; }
             set { _flashLimit = Advanced.FlashLimit.IsValid(value) ? value : Advanced.FlashLimit.Default; }
         }
+        private string _dimmerSwitch;
+        /// <summary>The dimmer switch that steers sync: a bridge device id, or null for none.</summary>
+        [JsonProperty("dimmer_switch", NullValueHandling = NullValueHandling.Ignore)]
+        public string DimmerSwitch
+        {
+            get { return _dimmerSwitch; }
+            set { _dimmerSwitch = IsResourceId(value) ? value.ToLowerInvariant() : null; }
+        }
+        private string _dimmerSwitchName;
+        /// <summary>That switch's name, for the menu only.</summary>
+        [JsonProperty("dimmer_switch_name", NullValueHandling = NullValueHandling.Ignore)]
+        public string DimmerSwitchName
+        {
+            get { return _dimmerSwitchName; }
+            set { _dimmerSwitchName = CleanName(value); }
+        }
+        private int _dimmerLevel = Advanced.DimmerLevels.Default;
+        /// <summary>The step the dimmer switch left sync at, in percent.</summary>
+        [JsonProperty("dimmer_level")]
+        public int DimmerLevel
+        {
+            get { return _dimmerLevel; }
+            set { _dimmerLevel = Advanced.DimmerLevels.IsValid(value) ? value : Advanced.DimmerLevels.Default; }
+        }
         private Dictionary<string, LightLimitSetting> _lightLimits = new Dictionary<string, LightLimitSetting>();
         /// <summary>
         /// Each light's max and floor, keyed by its light service id so a
