@@ -1,5 +1,7 @@
 # Local working notes: device addresses, test logs, plans. Never committed.
 notes/
+# The older Python reference code, kept on the maintainer's machine only.
+hue/
 
 # Secrets: Hue pairing credentials, env files, signing material
 .env*
