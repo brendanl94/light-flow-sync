@@ -288,7 +288,8 @@ namespace LightFlowSync.Core.Tests
             json["tv"]["tv_off_scene_name"] = "Relax\nnow";
             var tv = SyncConfiguration.Parse(json.ToString()).Tv;
             Assert.Equal(TvOffActions.Sunset, tv.WhenTvOff);
-            Assert.Equal(StillActions.Keep, tv.WhenStill);
+            Assert.Equal(StillActions.Default, tv.WhenStill);
+            Assert.Equal("fire", StillActions.Default);
             Assert.Null(tv.TvOffScene);
             Assert.Equal("Relax now", tv.TvOffSceneName);
             json["tv"]["when_still"] = "underwater";

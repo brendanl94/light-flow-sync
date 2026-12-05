@@ -16,14 +16,16 @@ namespace LightFlowSync.Core.Tests
         // ---- Settings ----
 
         [Fact]
-        public void EveryAdvancedSettingDefaultsToTheOldBehaviourAndUnknownNamesReadAsDefaults()
+        public void EveryAdvancedSettingStartsAtTheRecommendedChoiceAndUnknownNamesReadAsDefaults()
         {
             var tv = new TvSettings();
-            Assert.Equal("full", tv.PictureShape);
-            Assert.Equal("always", tv.ActiveFrom);
-            Assert.Equal("off", tv.NightFrom);
-            Assert.Equal("follow", tv.DarkScenes);
-            Assert.Equal("off", tv.FlashLimit);
+            Assert.Equal("cinema", tv.PictureShape);
+            Assert.Equal("17:00", tv.ActiveFrom);
+            Assert.Equal("18:00", tv.NightFrom);
+            Assert.Equal("glow", tv.DarkScenes);
+            Assert.Equal("on", tv.FlashLimit);
+            Assert.Equal("off", tv.WhenTvOff);
+            Assert.Equal("fire", tv.WhenStill);
             Assert.Empty(tv.LightLimits);
 
             var config = NativeOracle.Config();
@@ -40,11 +42,11 @@ namespace LightFlowSync.Core.Tests
                 ["not-an-id"] = new JObject { ["max"] = 40, ["min"] = 0 },
             };
             TvSettings loaded = SyncConfiguration.Parse(json.ToString()).Tv;
-            Assert.Equal("full", loaded.PictureShape);
-            Assert.Equal("always", loaded.ActiveFrom);
-            Assert.Equal("off", loaded.NightFrom);
-            Assert.Equal("follow", loaded.DarkScenes);
-            Assert.Equal("off", loaded.FlashLimit);
+            Assert.Equal("cinema", loaded.PictureShape);
+            Assert.Equal("17:00", loaded.ActiveFrom);
+            Assert.Equal("18:00", loaded.NightFrom);
+            Assert.Equal("glow", loaded.DarkScenes);
+            Assert.Equal("on", loaded.FlashLimit);
             Assert.Equal(new[] { LightA }, loaded.LightLimits.Keys.ToArray());
             Assert.Equal(60, loaded.LimitOf(LightA.ToUpperInvariant()).Max);
             Assert.True(loaded.LimitOf(LightB).IsNone);

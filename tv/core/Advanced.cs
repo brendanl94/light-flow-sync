@@ -5,8 +5,10 @@ using System.Globalization;
 namespace LightFlowSync.Core
 {
     /// <summary>
-    /// The Advanced settings. Every default is what the app did before they
-    /// existed, and a name this version does not know reads as the default.
+    /// The Advanced settings. Each default is the choice recommended for an
+    /// evening at home (cinema shape, warm glow, flash limiter on, active from
+    /// 17:00, night comfort from 18:00), and a name this version does not know
+    /// reads as the default.
     /// </summary>
     public static class Advanced
     {
@@ -15,7 +17,7 @@ namespace LightFlowSync.Core
             /// <summary>Full: today's sample points. Cinema: top and bottom points clear of bars up to 2.76:1.
             /// FourThree: side points clear of 4:3 bars. Auto: probes find the bars.</summary>
             public const string Full = "full", Auto = "auto", Cinema = "cinema", FourThree = "four_three";
-            public const string Default = Full;
+            public const string Default = Cinema;
             public static bool IsValid(string s) { return s == Full || s == Auto || s == Cinema || s == FourThree; }
         }
 
@@ -23,21 +25,21 @@ namespace LightFlowSync.Core
         {
             /// <summary>Follow: as before. Dark: a nearly black light goes off. Glow: a dark picture leaves a warm glow.</summary>
             public const string Follow = "follow", Dark = "dark", Glow = "glow";
-            public const string Default = Follow;
+            public const string Default = Glow;
             public static bool IsValid(string s) { return s == Follow || s == Dark || s == Glow; }
         }
 
         public static class FlashLimit
         {
             public const string Off = "off", On = "on";
-            public const string Default = Off;
+            public const string Default = On;
             public static bool IsValid(string s) { return s == Off || s == On; }
         }
 
         public static class ActiveHours
         {
             public const string Always = "always", Sunset = "sunset";
-            public const string Default = Always;
+            public const string Default = "17:00";
             public static readonly int[] StartHours = { 17, 18, 19, 20 };
             /// <summary>The window always closes at this hour the next morning.</summary>
             public const int EndHour = 5;
@@ -47,7 +49,7 @@ namespace LightFlowSync.Core
         public static class NightComfort
         {
             public const string Off = "off";
-            public const string Default = Off;
+            public const string Default = "18:00";
             public static readonly int[] StartHours = { 18, 19, 20, 21, 22, 23, 0 };
             public const int EndHour = 6;
             /// <summary>Output while it is active, in linear light, on top of the Brightness level.</summary>
