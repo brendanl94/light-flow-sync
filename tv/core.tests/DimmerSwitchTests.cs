@@ -33,6 +33,7 @@ namespace LightFlowSync.Core.Tests
         }
 
         static DimmerSwitch V2 => DimmerSwitch.From(Device(DeviceV2, "RWL022", "Hue dimmer switch", "Living room dimmer", 1), Buttons(1));
+        static DimmerSwitch V1Elsewhere => new DimmerSwitch(DeviceV1, "Bedroom dimmer", V1.Roles.ToDictionary(r => r.Key, r => r.Value), otherRoom: true);
         static DimmerSwitch V1 => DimmerSwitch.From(Device(DeviceV1, "RWL021", "Hue dimmer switch", "Old dimmer", 2), Buttons(2));
 
         static string Event(string button, string ev)
@@ -110,37 +111,83 @@ namespace LightFlowSync.Core.Tests
             Assert.Null(DimmerSwitch.From(Device(DeviceV2, "LCT015", "Hue color lamp", "A", 1, buttons: 0), Buttons(1)));
         }
 
-        [Fact]
-        public void TheSwitchListHoldsOnlyDimmerSwitches()
+        static JObject Group(string id, string type, params (string rid, string rtype)[] children)
         {
+            return new JObject { ["id"] = id, ["type"] = type,
+                ["children"] = new JArray(children.Select(c => new JObject { ["rid"] = c.rid, ["rtype"] = c.rtype })) };
+        }
+
+        static JObject Setup(string device, params (string rid, string rtype)[] where)
+        {
+            // As the Hue app saves a switch's setup: the switch, its buttons and the rooms it controls.
+            return new JObject
+            {
+                ["id"] = Guid.NewGuid().ToString(), ["type"] = "behavior_instance",
+                ["configuration"] = new JObject
+                {
+                    ["device"] = new JObject { ["rid"] = device, ["rtype"] = "device" },
+                    ["where"] = new JArray(where.Select(w => new JObject { ["group"] = new JObject { ["rid"] = w.rid, ["rtype"] = w.rtype } }))
+                }
+            };
+        }
+
+        [Fact]
+        public void EverySwitchSteersSyncUnlessItsSetupIsForOtherRoomsOnly()
+        {
+            const string DeviceV2b = "aaaaaaaa-0000-4000-8000-000000000003", DeviceV2c = "aaaaaaaa-0000-4000-8000-000000000004";
             var devices = new JArray(Device(DeviceV2, "RWL022", "Hue dimmer switch", "Living room dimmer", 1),
                 Device(DeviceV1, "RWL021", "Hue dimmer switch", "Bedroom dimmer", 2),
-                Device("dddddddd-0000-4000-8000-000000000003", "ROM001", "Hue smart button", "Button", 3, buttons: 1));
-            JArray switches = BridgeClient.Switches(devices);
-            Assert.Equal(new[] { "Bedroom dimmer", "Living room dimmer" }, switches.Select(s => (string)s["name"]));
-            Assert.Equal(DeviceV2, (string)switches[1]["id"]);
-            JObject health = BridgeClient.HealthReport(new string[0], new JArray(), devices, new JArray(), new JArray(), new JArray());
-            Assert.Null(health["switches"]);
+                Device(DeviceV2b, "RWL022", "Hue dimmer switch", "Hall dimmer", 3),
+                Device(DeviceV2c, "RWL022", "Hue dimmer switch", "New dimmer", 4),
+                Device("dddddddd-0000-4000-8000-000000000003", "ROM001", "Hue smart button", "Button", 5, buttons: 1),
+                new JObject { ["id"] = "lamp-device", ["type"] = "device", ["services"] = new JArray() });
+            var buttons = new JArray(Buttons(1).Concat(Buttons(2)).Concat(Buttons(3)).Concat(Buttons(4)));
+            var lights = new JArray(new JObject { ["id"] = "lamp", ["owner"] = new JObject { ["rid"] = "lamp-device" } });
+            var rooms = new JArray(Group("living", "room", ("lamp-device", "device")), Group("bedroom", "room", ("other-device", "device")),
+                Group("hall", "room", (DeviceV2b, "device")));
+            var zones = new JArray(Group("tv-zone", "zone", ("lamp", "light")));
+            var behaviors = new JArray(Setup(DeviceV2, ("tv-zone", "zone")), Setup(DeviceV1, ("bedroom", "room")),
+                new JObject { ["type"] = "behavior_instance", ["configuration"] = new JObject { ["where"] = new JArray() } });
+            var power = new JArray(new JObject { ["owner"] = new JObject { ["rid"] = DeviceV1 }, ["power_state"] = new JObject { ["battery_level"] = 9, ["battery_state"] = "critical" } });
+
+            List<DimmerSwitch> all = DimmerSwitch.All(new[] { "lamp" }, lights, devices, buttons, behaviors, rooms, zones, power);
+            Assert.Equal(new[] { "Bedroom dimmer", "Hall dimmer", "Living room dimmer", "New dimmer" }, all.Select(d => d.Name));
+            // Living room: set up for a zone with the lamp. New: no setup known. Bedroom and hall: only other rooms.
+            Assert.Equal(new[] { true, true, false, false }, all.Select(d => d.OtherRoom));
+            Assert.Equal(9, all[0].Battery);
+            Assert.True(all[0].Low);
+            Assert.Null(all[2].Battery);
+
+            // A setup for the whole home counts as the area's room.
+            behaviors.Add(Setup(DeviceV1, ("home", "bridge_home")));
+            Assert.False(DimmerSwitch.All(new[] { "lamp" }, lights, devices, buttons, behaviors, rooms, zones, power)[0].OtherRoom);
+
+            JArray json = DimmerSwitch.ToJson(all);
+            NativeOracle.EqualJson(JObject.Parse(@"{""id"":""" + DeviceV1 + @""",""name"":""Bedroom dimmer"",""other_room"":true,""battery"":9,""low"":true}"), json[0]);
+            JObject health = BridgeClient.HealthReport(new string[0], new JArray(), devices, new JArray(), new JArray(), power);
+            Assert.Empty((JArray)health["accessories"]);   // a dimmer switch is listed with the switches instead
         }
 
         // ---- Following a switch ----
 
-        static (SwitchWatch watch, List<int> steps) Watch()
+        static (SwitchWatch watch, List<int> steps) Watch(Func<DimmerSwitch, bool> controls = null)
         {
             var steps = new List<int>();
-            return (new SwitchWatch(null, DeviceV2, steps.Add, null, CancellationToken.None), steps);
+            var watch = new SwitchWatch(null, null, controls ?? (_ => true), steps.Add, null, CancellationToken.None);
+            watch.Use(new[] { V2, V1 });
+            return (watch, steps);
         }
 
         [Fact]
         public void BrightenAndDimStepOnAPressAndWhileHeld()
         {
             var (watch, steps) = Watch();
-            watch.Handle(V2, Button(1, 2), "initial_press");
-            watch.Handle(V2, Button(1, 2), "repeat");
-            watch.Handle(V2, Button(1, 2), "long_release");
-            watch.Handle(V2, Button(1, 3), "initial_press");
-            watch.Handle(V2, Button(1, 3), "short_release");
-            watch.Handle(V2, Button(1, 4), "initial_press");   // the Hue button does nothing here
+            watch.Handle(Button(1, 2), "initial_press");
+            watch.Handle(Button(1, 2), "repeat");
+            watch.Handle(Button(1, 2), "long_release");
+            watch.Handle(Button(1, 3), "initial_press");
+            watch.Handle(Button(1, 3), "short_release");
+            watch.Handle(Button(1, 4), "initial_press");   // the Hue button does nothing here
             Assert.Equal(new[] { 1, 1, -1 }, steps);
             Assert.Null(watch.Check());
         }
@@ -149,35 +196,40 @@ namespace LightFlowSync.Core.Tests
         public void OffOrPowerEndsTheSessionAndOnDoesNot()
         {
             var (v2, _) = Watch();
-            v2.Handle(V2, Button(1, 1), "initial_press");
+            v2.Handle(Button(1, 1), "initial_press");
             Assert.Equal(SessionEnd.Switch, v2.Check());
 
             var (v1, steps) = Watch();
-            v1.Handle(V1, Button(2, 1), "initial_press");      // On
+            v1.Handle(Button(2, 1), "initial_press");      // On
             Assert.Null(v1.Check());
-            v1.Handle(V1, Button(2, 4), "initial_press");      // Off
+            v1.Handle(Button(2, 4), "initial_press");      // Off
             Assert.Equal(SessionEnd.Switch, v1.Check());
-            v1.Handle(V1, Button(2, 2), "initial_press");      // nothing after Off
+            v1.Handle(Button(2, 2), "initial_press");      // nothing after Off
             Assert.Empty(steps);
         }
 
         [Fact]
-        public void ButtonsOfOtherSwitchesAreIgnored()
+        public void ASwitchTurnedOffAndUnknownButtonsAreIgnored()
         {
-            var (watch, steps) = Watch();
-            watch.Handle(V2, Button(2, 2), "initial_press");
-            watch.Handle(V2, Button(2, 4), "initial_press");
+            bool v1On = false;
+            var (watch, steps) = Watch(d => d.Id == DeviceV2 || v1On);
+            watch.Handle(Button(2, 2), "initial_press");
+            watch.Handle(Button(2, 4), "initial_press");
+            watch.Handle(Button(7, 2), "initial_press");
             Assert.Empty(steps);
             Assert.Null(watch.Check());
+            v1On = true;                                         // turned on mid-session: counts at once
+            watch.Handle(Button(2, 2), "initial_press");
+            Assert.Equal(new[] { 1 }, steps);
         }
 
         sealed class Events : ISwitchEvents
         {
-            public DimmerSwitch Found = V2;
+            public DimmerSwitch[] Found = { V2 };
             public int Listens;
             public readonly BlockingCollection<(string, string)> Presses = new BlockingCollection<(string, string)>();
             public Exception FailFirst;
-            public DimmerSwitch Switch(string deviceId, CancellationToken token) { return deviceId == DeviceV2 ? Found : null; }
+            public IReadOnlyList<DimmerSwitch> Switches(IReadOnlyList<string> areaLights, CancellationToken token) { return Found; }
             public void Listen(Action<string, string> onButton, CancellationToken token)
             {
                 if (Interlocked.Increment(ref Listens) == 1 && FailFirst != null) throw FailFirst;
@@ -191,7 +243,7 @@ namespace LightFlowSync.Core.Tests
             var events = new Events { FailFirst = new BridgeConnectionException("gone") };
             var steps = new List<int>();
             using var stop = new CancellationTokenSource();
-            var watch = new SwitchWatch(events, DeviceV2, s => { lock (steps) steps.Add(s); }, null, stop.Token);
+            var watch = new SwitchWatch(events, null, _ => true, s => { lock (steps) steps.Add(s); }, null, stop.Token);
             var run = new Thread(watch.Run);
             run.Start();
             events.Presses.Add((Button(1, 3), "initial_press"));
@@ -202,13 +254,13 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void AMissingSwitchStopsTheWatchQuietly()
+        public void ABridgeWithoutDimmerSwitchesStopsTheWatchQuietly()
         {
-            var events = new Events { Found = null };
+            var events = new Events { Found = new DimmerSwitch[0] };
             var log = new List<string>();
-            new SwitchWatch(events, DeviceV2, _ => { }, log.Add, CancellationToken.None).Run();
+            new SwitchWatch(events, null, _ => true, _ => { }, log.Add, CancellationToken.None).Run();
             Assert.Equal(0, events.Listens);
-            Assert.Contains(log, l => l.Contains("not on the bridge"));
+            Assert.Contains(log, l => l.Contains("none on the bridge"));
         }
 
         // ---- Levels, settings and the sender ----
@@ -224,20 +276,24 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
-        public void TheSwitchAndLevelAreSavedAndReadSafely()
+        public void TheSwitchChoicesAndLevelAreSavedAndReadSafely()
         {
             var json = JObject.Parse(NativeOracle.Config().Serialize());
-            Assert.Null(SyncConfiguration.Parse(json.ToString()).Tv.DimmerSwitch);
-            Assert.Equal(100, SyncConfiguration.Parse(json.ToString()).Tv.DimmerLevel);
-            json["tv"]["dimmer_switch"] = DeviceV2.ToUpperInvariant();
-            json["tv"]["dimmer_level"] = 45;
             var tv = SyncConfiguration.Parse(json.ToString()).Tv;
-            Assert.Equal(DeviceV2, tv.DimmerSwitch);
-            Assert.Equal(45, tv.DimmerLevel);
-            json["tv"]["dimmer_switch"] = "../../device";
-            json["tv"]["dimmer_level"] = 50;
+            Assert.Empty(tv.DimmerSwitches);
+            Assert.Equal(100, tv.DimmerLevel);
+            json["tv"]["dimmer_switches"] = new JObject { [DeviceV2.ToUpperInvariant()] = false, [DeviceV1] = true, ["../device"] = false, ["dddddddd-0000-4000-8000-000000000003"] = "yes" };
+            json["tv"]["dimmer_level"] = 45;
             tv = SyncConfiguration.Parse(json.ToString()).Tv;
-            Assert.Null(tv.DimmerSwitch);
+            Assert.Equal(new Dictionary<string, bool> { [DeviceV2] = false, [DeviceV1] = true }, tv.DimmerSwitches);
+            Assert.Equal(45, tv.DimmerLevel);
+            Assert.Equal(tv.DimmerSwitches, SyncConfiguration.Parse(JObject.Parse(json.ToString()).ToString()).Tv.DimmerSwitches);
+            json["tv"]["dimmer_switches"] = "nonsense";
+            json["tv"]["dimmer_level"] = 50;
+            Assert.ThrowsAny<Exception>(() => SyncConfiguration.Parse(json.ToString()));
+            json["tv"]["dimmer_switches"] = null;
+            tv = SyncConfiguration.Parse(json.ToString()).Tv;
+            Assert.Empty(tv.DimmerSwitches);
             Assert.Equal(100, tv.DimmerLevel);
         }
 
@@ -287,7 +343,12 @@ namespace LightFlowSync.Core.Tests
             public void SetStreaming(string id, bool start, CancellationToken token) { }
             public int RestoreLightStates(IReadOnlyList<JObject> states, CancellationToken token)
             { lock (Restored) Restored.Add(new JArray(states.Select(s => s.DeepClone()))); return states.Count; }
-            public DimmerSwitch Switch(string deviceId, CancellationToken token) { return deviceId == DeviceV2 ? V2 : null; }
+            public IReadOnlyList<DimmerSwitch> Switches(IReadOnlyList<string> areaLights, CancellationToken token)
+            {
+                Asked = areaLights;
+                return new[] { V2, V1Elsewhere };
+            }
+            public IReadOnlyList<string> Asked;
             public void Listen(Action<string, string> onButton, CancellationToken token)
             {
                 foreach (var (id, ev) in Presses.GetConsumingEnumerable(token)) { onButton(id, ev); Delivered.Set(); }
@@ -305,11 +366,10 @@ namespace LightFlowSync.Core.Tests
             var saves = new List<SyncConfiguration>();
             var cfg = NativeOracle.Config();
             cfg.Bridge.HttpsPort = 12345;
-            cfg.Tv.DimmerSwitch = DeviceV2;
             NativeSyncService sync = null;
-            void Press(int control)
+            void Press(int control, int device = 1)
             {
-                bridge.Presses.Add((Button(1, control), "initial_press"));
+                bridge.Presses.Add((Button(device, control), "initial_press"));
                 Assert.True(bridge.Delivered.WaitOne(5000), "the press reached the watch");
             }
             sync = new NativeSyncService(cfg, frames, c => saves.Add(SyncConfiguration.Parse(c.Serialize())), clock: clock,
@@ -319,7 +379,8 @@ namespace LightFlowSync.Core.Tests
                     transport.AfterSend = () =>
                     {
                         frames.Publish(1, 1, Enumerable.Repeat((byte)90, 12).ToArray(), clock.Now);
-                        if (transport.Sends.Count == 5) { Press(3); Press(3); }
+                        // The bedroom switch serves another room: its Off is left alone.
+                        if (transport.Sends.Count == 5) { Press(3); Press(3); Press(4, device: 2); }
                         if (transport.Sends.Count == 10) Press(1);
                     };
                     return transport;
@@ -328,6 +389,7 @@ namespace LightFlowSync.Core.Tests
             clock.At(5, stop.Cancel);
             sync.Run(stop.Token);
 
+            Assert.Equal(new[] { "off", "white", "colour" }, bridge.Asked);
             Assert.Equal(60, sync.DimmerLevel);
             Assert.False(sync.Control.Enabled);
             Assert.Contains(saves, s => s.Tv.DimmerLevel == 60);

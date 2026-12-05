@@ -107,8 +107,38 @@ namespace LightFlowSync.Core
 
         /// <summary>The health report for the selected area, as JSON, or empty before the first read.</summary>
         public string HealthJson { get { return _healthJson; } }
-        /// <summary>The bridge's dimmer switches, [{id, name}], as JSON, or empty before the first health read.</summary>
-        public string SwitchesJson { get { return _switchesJson; } }
+        private int _switchesVersion;
+        private string _switchesShown = "", _switchesShownFrom;
+        private int _switchesShownVersion = -1;
+        /// <summary>
+        /// The bridge's dimmer switches, [{id, name, on, battery, low}], as JSON,
+        /// where on says whether each steers sync; empty before the first health read.
+        /// </summary>
+        public string SwitchesJson
+        {
+            get
+            {
+                string raw = _switchesJson;
+                lock (_gate)
+                {
+                    if (ReferenceEquals(raw, _switchesShownFrom) && _switchesShownVersion == _switchesVersion) return _switchesShown;
+                    string shown = "";
+                    if (raw.Length > 0)
+                    {
+                        JArray list = ParseJsonArray(raw);
+                        foreach (JObject s in list.OfType<JObject>())
+                        {
+                            bool other = (bool)(s["other_room"] ?? false);
+                            s["on"] = _config.Tv.DimmerSwitches.TryGetValue((string)s["id"] ?? "", out bool on) ? on : !other;
+                            s.Remove("other_room");
+                        }
+                        shown = list.ToString(Formatting.None);
+                    }
+                    _switchesShown = shown; _switchesShownFrom = raw; _switchesShownVersion = _switchesVersion;
+                    return shown;
+                }
+            }
+        }
         /// <summary>The scenes that include the selected area's lights, as JSON, or empty before the first read.</summary>
         public string ScenesJson { get { return _scenesJson; } }
 

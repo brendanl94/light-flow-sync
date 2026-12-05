@@ -184,7 +184,7 @@ namespace LightFlowSync.Service
                 sunsetKnown: sync != null && sync.SunsetRead ? sync.SunsetKnown : (bool?)null,
                 shapeDetected: sync != null && sync.PictureShape == Advanced.PictureShapes.Auto ? Sampler.ShapeDetected : null,
                 syncStarts: sync?.SyncStarts, nightActive: sync != null && sync.NightActive, latency: sync?.LatencyJson,
-                dimmerSwitch: sync?.DimmerSwitch, dimmerSwitchName: sync?.DimmerSwitchName, dimmerLevel: sync?.DimmerLevel ?? 100, switches: sync?.SwitchesJson);
+                dimmerLevel: sync?.DimmerLevel ?? 100, switches: sync?.SwitchesJson);
             if (setup != null)
                 PanelProtocol.WriteSetup((key, value) => reply.ExtraData.Add(key, value), setup);
             request.ReplyToLaunchRequest(reply, AppControlReplyResult.Succeeded);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace LightFlowSync.Core
 {
@@ -210,21 +211,34 @@ namespace LightFlowSync.Core
             get { return _flashLimit; }
             set { _flashLimit = Advanced.FlashLimit.IsValid(value) ? value : Advanced.FlashLimit.Default; }
         }
-        private string _dimmerSwitch;
-        /// <summary>The dimmer switch that steers sync: a bridge device id, or null for none.</summary>
-        [JsonProperty("dimmer_switch", NullValueHandling = NullValueHandling.Ignore)]
-        public string DimmerSwitch
+        private Dictionary<string, bool> _dimmerSwitches = new Dictionary<string, bool>();
+        /// <summary>
+        /// Dimmer switches turned on or off for sync against their default, by
+        /// bridge device id. The default: on, except for a switch the Hue app set up
+        /// only for other rooms. Entries that are not ids are dropped.
+        /// </summary>
+        [JsonIgnore]
+        public Dictionary<string, bool> DimmerSwitches
         {
-            get { return _dimmerSwitch; }
-            set { _dimmerSwitch = IsResourceId(value) ? value.ToLowerInvariant() : null; }
+            get { return _dimmerSwitches; }
+            set
+            {
+                var clean = new Dictionary<string, bool>();
+                foreach (var pair in value ?? new Dictionary<string, bool>())
+                    if (IsResourceId(pair.Key) && clean.Count < 50) clean[pair.Key.ToLowerInvariant()] = pair.Value;
+                _dimmerSwitches = clean;
+            }
         }
-        private string _dimmerSwitchName;
-        /// <summary>That switch's name, for the menu only.</summary>
-        [JsonProperty("dimmer_switch_name", NullValueHandling = NullValueHandling.Ignore)]
-        public string DimmerSwitchName
+        // As saved: a value that is not true or false is dropped rather than failing the whole file.
+        [JsonProperty("dimmer_switches", ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        private Dictionary<string, JToken> DimmerSwitchesSaved
         {
-            get { return _dimmerSwitchName; }
-            set { _dimmerSwitchName = CleanName(value); }
+            get { return _dimmerSwitches.ToDictionary(p => p.Key, p => (JToken)p.Value); }
+            set
+            {
+                DimmerSwitches = (value ?? new Dictionary<string, JToken>()).Where(p => p.Value != null && p.Value.Type == JTokenType.Boolean)
+                    .ToDictionary(p => p.Key, p => (bool)p.Value);
+            }
         }
         private int _dimmerLevel = Advanced.DimmerLevels.Default;
         /// <summary>The step the dimmer switch left sync at, in percent.</summary>

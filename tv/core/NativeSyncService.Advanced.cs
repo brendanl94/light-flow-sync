@@ -130,32 +130,40 @@ namespace LightFlowSync.Core
             _frames.Wake();
         }
 
-        public string DimmerSwitch { get { lock (_gate) return _config.Tv.DimmerSwitch; } }
-        public string DimmerSwitchName { get { lock (_gate) return _config.Tv.DimmerSwitchName; } }
         public int DimmerLevel { get { return Control.DimmerLevel; } }
 
+        /// <summary>Whether this switch steers sync: as turned on or off in the menu, or else its default.</summary>
+        internal bool Controls(DimmerSwitch device)
+        {
+            lock (_gate) return _config.Tv.DimmerSwitches.TryGetValue(device.Id, out bool on) ? on : !device.OtherRoom;
+        }
+
         /// <summary>
-        /// Chooses the dimmer switch that steers sync, or "off". It must be one
-        /// of the switches the last health read listed, which also gives its name.
-        /// Takes effect from the next session.
+        /// Turns one dimmer switch on or off for sync: "&lt;device id&gt;:on" or ":off".
+        /// It must be one of the switches the last health read listed. Takes effect
+        /// at once, also in a running session. When no switch steers sync any more,
+        /// the level goes back to 100 %, so nothing is left dimmed out of reach.
         /// </summary>
         public void SetDimmerSwitch(string value)
         {
-            string id = null, name = null;
-            if (value != "off")
-            {
-                foreach (JToken s in ParseJsonArray(SwitchesJson))
-                    if (string.Equals((string)s["id"], value, StringComparison.OrdinalIgnoreCase)) { id = (string)s["id"]; name = (string)s["name"]; }
-                if (!TvSettings.IsResourceId(id)) throw new ConfigurationException("That switch is unavailable. Open the list again.");
-            }
+            int colon = value?.LastIndexOf(':') ?? -1;
+            string id = colon > 0 ? value.Substring(0, colon).ToLowerInvariant() : null, state = colon > 0 ? value.Substring(colon + 1) : null;
+            if (!TvSettings.IsResourceId(id) || (state != "on" && state != "off")) throw new ConfigurationException("Unknown dimmer switch setting.");
+            JArray listed = ParseJsonArray(_switchesJson);
+            JToken entry = listed.FirstOrDefault(s => string.Equals((string)s["id"], id, StringComparison.OrdinalIgnoreCase));
+            if (entry == null) throw new ConfigurationException("That switch is unavailable. Open the list again.");
+            bool on = state == "on", byDefault = !(bool)(entry["other_room"] ?? false);
             lock (_gate)
             {
-                if (string.Equals(id, _config.Tv.DimmerSwitch, StringComparison.OrdinalIgnoreCase) && name == _config.Tv.DimmerSwitchName) return;
-                _config.Tv.DimmerSwitch = id;
-                _config.Tv.DimmerSwitchName = name;
-                if (id == null) { _config.Tv.DimmerLevel = Advanced.DimmerLevels.Default; Control.SetDimmerLevel(Advanced.DimmerLevels.Default); }
-                _log("Dimmer switch: " + (name ?? "off"));
-                SaveChoice("choice of dimmer switch");
+                var choices = new Dictionary<string, bool>(_config.Tv.DimmerSwitches);
+                if (on == byDefault) choices.Remove(id); else choices[id] = on;
+                if (choices.Count == _config.Tv.DimmerSwitches.Count && choices.All(c => _config.Tv.DimmerSwitches.TryGetValue(c.Key, out bool v) && v == c.Value)) return;
+                _config.Tv.DimmerSwitches = choices;
+                bool anyOn = listed.Any(s => choices.TryGetValue((string)s["id"] ?? "", out bool v) ? v : !(bool)(s["other_room"] ?? false));
+                if (!anyOn) { _config.Tv.DimmerLevel = Advanced.DimmerLevels.Default; Control.SetDimmerLevel(Advanced.DimmerLevels.Default); }
+                _switchesVersion++;
+                _log("Dimmer switch: " + ((string)entry["name"] ?? "a switch") + (on ? " controls sync" : " left alone"));
+                SaveChoice("dimmer switch setting");
             }
             _frames.Wake();
         }
@@ -174,12 +182,11 @@ namespace LightFlowSync.Core
             }
         }
 
-        /// <summary>Follows the chosen dimmer switch for this session, or null when none is chosen.</summary>
-        private SwitchWatch StartSwitchWatch(IBridgeClient bridge, CancellationToken token)
+        /// <summary>Follows the bridge's dimmer switches for this session; each press asks whether its switch steers sync.</summary>
+        private SwitchWatch StartSwitchWatch(IBridgeClient bridge, IReadOnlyList<string> areaLights, CancellationToken token)
         {
-            string id = DimmerSwitch;
-            if (id == null || !(bridge is ISwitchEvents events)) return null;
-            var watch = new SwitchWatch(events, id, StepDimmer, _log, token);
+            if (!(bridge is ISwitchEvents events)) return null;
+            var watch = new SwitchWatch(events, areaLights, Controls, StepDimmer, _log, token);
             _background(watch.Run);
             return watch;
         }

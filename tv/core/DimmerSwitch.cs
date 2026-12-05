@@ -20,10 +20,18 @@ namespace LightFlowSync.Core
         public string Id { get; }
         public string Name { get; }
         public IReadOnlyDictionary<string, string> Roles { get; }
+        /// <summary>
+        /// The Hue app set it up only for rooms or zones without a light of the
+        /// area. Such a switch is left alone unless turned on; every other one,
+        /// including one whose setup is unknown, steers sync unless turned off.
+        /// </summary>
+        public bool OtherRoom { get; }
+        public int? Battery { get; }
+        public bool Low { get; }
 
-        public DimmerSwitch(string id, string name, IDictionary<string, string> roles)
+        public DimmerSwitch(string id, string name, IDictionary<string, string> roles, bool otherRoom = false, int? battery = null, bool low = false)
         {
-            Id = id; Name = name;
+            Id = id; Name = name; OtherRoom = otherRoom; Battery = battery; Low = low;
             Roles = new Dictionary<string, string>(roles, StringComparer.OrdinalIgnoreCase);
         }
 
@@ -54,6 +62,73 @@ namespace LightFlowSync.Core
                 || product.IndexOf("dimmer", StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
+        /// <summary>
+        /// The bridge's dimmer switches by name, at most 20, with their batteries.
+        /// The rooms a switch serves come from its Hue app setup (a behavior_instance
+        /// that names the switch or one of its buttons lists rooms, zones or the
+        /// whole home) and from a room that holds the switch itself.
+        /// </summary>
+        internal static List<DimmerSwitch> All(IReadOnlyList<string> areaLights, JArray lights, JArray devices, JArray buttons,
+            JArray behaviors, JArray rooms, JArray zones, JArray power)
+        {
+            var area = new HashSet<string>((areaLights ?? new string[0]).Where(l => l != null), StringComparer.OrdinalIgnoreCase);
+            var owners = new HashSet<string>(lights.Where(l => area.Contains((string)l["id"] ?? "")).Select(l => (string)l["owner"]?["rid"])
+                .Where(o => o != null), StringComparer.OrdinalIgnoreCase);
+            var areaGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (JToken group in rooms.Concat(zones))
+                if (group["id"] != null && Children(group).Any(c => area.Contains(c) || owners.Contains(c))) areaGroups.Add((string)group["id"]);
+
+            var found = new List<DimmerSwitch>();
+            foreach (JToken device in devices)
+            {
+                DimmerSwitch basic = From(device, buttons);
+                if (basic == null) continue;
+                var own = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { basic.Id };
+                foreach (JToken s in device["services"] as JArray ?? new JArray()) if (s["rid"] != null) own.Add((string)s["rid"]);
+                bool home = false;
+                var groups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (JToken behavior in behaviors)
+                {
+                    var config = behavior["configuration"] as JContainer;
+                    if (config == null || !config.Descendants().Any(t => t.Type == JTokenType.String && own.Contains((string)t))) continue;
+                    foreach (JObject target in config.Descendants().OfType<JObject>())
+                    {
+                        string type = (string)target["rtype"], rid = (string)target["rid"];
+                        if (rid == null) continue;
+                        if (type == "bridge_home") home = true;
+                        else if (type == "room" || type == "zone") groups.Add(rid);
+                    }
+                }
+                foreach (JToken room in rooms)
+                    if (room["id"] != null && Children(room).Contains(basic.Id, StringComparer.OrdinalIgnoreCase)) groups.Add((string)room["id"]);
+                bool otherRoom = !home && groups.Count > 0 && !groups.Overlaps(areaGroups);
+
+                JToken state = power.FirstOrDefault(p => string.Equals((string)p["owner"]?["rid"], basic.Id, StringComparison.OrdinalIgnoreCase))?["power_state"];
+                JToken percent = state?["battery_level"];
+                string level = (string)state?["battery_state"];
+                found.Add(new DimmerSwitch(basic.Id, basic.Name, basic.Roles.ToDictionary(r => r.Key, r => r.Value), otherRoom,
+                    percent != null && percent.Type == JTokenType.Integer ? Math.Max(0, Math.Min(100, (int)percent)) : (int?)null,
+                    level == "low" || level == "critical"));
+            }
+            return found.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).Take(20).ToList();
+        }
+
+        private static IEnumerable<string> Children(JToken group)
+        {
+            return (group["children"] as JArray ?? new JArray()).Select(c => (string)c["rid"]).Where(r => r != null);
+        }
+
+        /// <summary>For the menu: [{id, name, other_room, battery, low}], without the buttons.</summary>
+        internal static JArray ToJson(IEnumerable<DimmerSwitch> switches)
+        {
+            return new JArray(switches.Select(s =>
+            {
+                var o = new JObject { ["id"] = s.Id, ["name"] = s.Name, ["other_room"] = s.OtherRoom };
+                if (s.Battery != null) { o["battery"] = s.Battery.Value; o["low"] = s.Low; }
+                return o;
+            }));
+        }
+
         /// <summary>The device and its button resources, or null when the device is not a dimmer switch.</summary>
         public static DimmerSwitch From(JToken device, JArray buttons)
         {
@@ -71,15 +146,15 @@ namespace LightFlowSync.Core
                 string role = RoleOf(model, (int)control);
                 if (role != null) roles[rid] = role;
             }
-            return new DimmerSwitch(id, TvSettings.CleanName((string)device["metadata"]?["name"]) ?? "Dimmer switch", roles);
+            return new DimmerSwitch(id.ToLowerInvariant(), TvSettings.CleanName((string)device["metadata"]?["name"]) ?? "Dimmer switch", roles);
         }
     }
 
     /// <summary>The bridge's button presses, for sessions that follow a dimmer switch.</summary>
     public interface ISwitchEvents
     {
-        /// <summary>The switch with this device id, or null when the bridge no longer has it.</summary>
-        DimmerSwitch Switch(string deviceId, CancellationToken token);
+        /// <summary>The bridge's dimmer switches, each marked when it serves only other rooms than these lights'.</summary>
+        IReadOnlyList<DimmerSwitch> Switches(IReadOnlyList<string> areaLights, CancellationToken token);
         /// <summary>
         /// Calls back with (button id, event) for each button report until the
         /// token is cancelled or the bridge closes the stream. Throws when the
@@ -160,42 +235,61 @@ namespace LightFlowSync.Core
     }
 
     /// <summary>
-    /// Follows one dimmer switch while a session streams. Brighten and Dim step
-    /// the sync brightness on a press and while held; Off (or the power button)
-    /// ends the session with <see cref="SessionEnd.Switch"/>. Reconnects while
-    /// the session lasts; a switch that is gone stops it quietly.
+    /// Follows the bridge's dimmer switches while a session streams. A press
+    /// counts only from a switch that controls sync at that moment, so turning one
+    /// on or off in the menu takes effect at once. Brighten and Dim step the sync
+    /// brightness on a press and while held; Off (or the power button) ends the
+    /// session with <see cref="SessionEnd.Switch"/>. Reconnects while the session
+    /// lasts; a bridge without dimmer switches stops it quietly.
     /// </summary>
     internal sealed class SwitchWatch
     {
         public const double RetrySeconds = 2, SlowRetrySeconds = 5;
         private readonly ISwitchEvents _events;
-        private readonly string _deviceId;
+        private readonly IReadOnlyList<string> _areaLights;
+        private readonly Func<DimmerSwitch, bool> _controls;
         private readonly Action<int> _step;
         private readonly Action<string> _log;
         private readonly CancellationToken _token;
+        private Dictionary<string, (DimmerSwitch device, string role)> _buttons = new Dictionary<string, (DimmerSwitch, string)>();
         private volatile string _verdict;
 
-        public SwitchWatch(ISwitchEvents events, string deviceId, Action<int> step, Action<string> log, CancellationToken token)
-        { _events = events; _deviceId = deviceId; _step = step; _log = log ?? (_ => { }); _token = token; }
+        public SwitchWatch(ISwitchEvents events, IReadOnlyList<string> areaLights, Func<DimmerSwitch, bool> controls,
+            Action<int> step, Action<string> log, CancellationToken token)
+        {
+            _events = events; _areaLights = areaLights ?? new string[0]; _controls = controls;
+            _step = step; _log = log ?? (_ => { }); _token = token;
+        }
 
         /// <summary>Null while sync goes on; <see cref="SessionEnd.Switch"/> once Off was pressed.</summary>
         public string Check() { return _verdict; }
 
+        /// <summary>The switches whose buttons count.</summary>
+        internal void Use(IEnumerable<DimmerSwitch> switches)
+        {
+            var map = new Dictionary<string, (DimmerSwitch, string)>(StringComparer.OrdinalIgnoreCase);
+            foreach (DimmerSwitch device in switches)
+                foreach (var role in device.Roles) map[role.Key] = (device, role.Value);
+            _buttons = map;
+        }
+
         public void Run()
         {
-            DimmerSwitch device = null;
+            bool known = false;
             int failures = 0;
             while (!_token.IsCancellationRequested)
             {
                 try
                 {
-                    if (device == null)
+                    if (!known)
                     {
-                        device = _events.Switch(_deviceId, _token);
-                        if (device == null) { _log("Dimmer switch: the chosen switch is not on the bridge any more."); return; }
-                        _log("Dimmer switch: following " + device.Name + ".");
+                        IReadOnlyList<DimmerSwitch> switches = _events.Switches(_areaLights, _token);
+                        if (switches.Count == 0) { _log("Dimmer switch: none on the bridge."); return; }
+                        Use(switches);
+                        known = true;
+                        _log("Dimmer switch: " + string.Join(", ", switches.Select(d => d.Name + (_controls(d) ? " controls sync" : " left alone"))) + ".");
                     }
-                    _events.Listen((id, ev) => Handle(device, id, ev), _token);
+                    _events.Listen(Handle, _token);
                     failures = 0;
                 }
                 catch (OperationCanceledException) { return; }
@@ -208,17 +302,17 @@ namespace LightFlowSync.Core
             }
         }
 
-        internal void Handle(DimmerSwitch device, string buttonId, string ev)
+        internal void Handle(string buttonId, string ev)
         {
-            if (_verdict != null || !device.Roles.TryGetValue(buttonId, out string role)) return;
+            if (_verdict != null || buttonId == null || !_buttons.TryGetValue(buttonId, out var button) || !_controls(button.device)) return;
             bool press = ev == "initial_press", held = ev == "repeat";
-            switch (role)
+            switch (button.role)
             {
                 case DimmerSwitch.Up: if (press || held) _step(1); break;
                 case DimmerSwitch.Down: if (press || held) _step(-1); break;
                 case DimmerSwitch.Off:
                 case DimmerSwitch.Power:
-                    if (press) { _verdict = SessionEnd.Switch; _log("Dimmer switch: Off pressed; stopping sync."); }
+                    if (press) { _verdict = SessionEnd.Switch; _log("Dimmer switch: Off pressed on " + button.device.Name + "; stopping sync."); }
                     break;
             }
         }
@@ -226,13 +320,25 @@ namespace LightFlowSync.Core
 
     public sealed partial class BridgeClient : ISwitchEvents
     {
-        public DimmerSwitch Switch(string deviceId, CancellationToken token)
+        public IReadOnlyList<DimmerSwitch> Switches(IReadOnlyList<string> areaLights, CancellationToken token)
         {
-            JArray devices;
-            try { devices = Clip(HttpMethod.Get, "device/" + EscapeId(deviceId), null, token); }
-            catch (BridgeHttpException ex) when (ex.Status == 404) { return null; }
-            JToken device = devices.FirstOrDefault();
-            return device == null ? null : DimmerSwitch.From(device, Clip(HttpMethod.Get, "button", null, token));
+            return SwitchesFrom(areaLights, Clip(HttpMethod.Get, "light", null, token), Clip(HttpMethod.Get, "device", null, token),
+                new JArray(), token);
+        }
+
+        /// <summary>The dimmer switches among these devices; reads buttons, setups and rooms only when there is one.</summary>
+        private List<DimmerSwitch> SwitchesFrom(IReadOnlyList<string> areaLights, JArray lights, JArray devices, JArray power, CancellationToken token)
+        {
+            if (!devices.Any(DimmerSwitch.IsDimmer)) return new List<DimmerSwitch>();
+            return DimmerSwitch.All(areaLights, lights, devices, Clip(HttpMethod.Get, "button", null, token), Optional("behavior_instance", token),
+                Clip(HttpMethod.Get, "room", null, token), Clip(HttpMethod.Get, "zone", null, token), power);
+        }
+
+        /// <summary>A resource list an older bridge may not have: empty then, instead of failing the read.</summary>
+        private JArray Optional(string type, CancellationToken token)
+        {
+            try { return Clip(HttpMethod.Get, type, null, token); }
+            catch (BridgeHttpException ex) when (ex.Status == 404) { return new JArray(); }
         }
 
         public void Listen(Action<string, string> onButton, CancellationToken token)

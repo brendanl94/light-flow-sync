@@ -602,7 +602,7 @@ namespace LightFlowSync.Core
                     _error = "";
                     startup.Begin("first frame");
                     var watch = new TakeoverWatch(bridge, areaId, _background, token);
-                    SwitchWatch dimmer = StartSwitchWatch(bridge, token);
+                    SwitchWatch dimmer = StartSwitchWatch(bridge, lights.Ids, token);
                     Latency.Reset();
                     stats = new SenderLoop(_clock).Run(transport, _frames, lights.Channels, areaId,
                         _config.Output, Control, token, _log, () =>
