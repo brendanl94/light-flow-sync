@@ -258,7 +258,7 @@ export function parseStatus(p: Pairs): Status {
     scenes: p.scenes === undefined ? null : list('scenes', p.scenes, scene) ?? NONE,
     lightColours: cached('light_colours', p.light_colours, colours) ?? NO_COLOURS,
     captureProblem: p.capture_problem || '',
-    pictureShape: oneOf(p.picture_shape, PICTURE_SHAPES, 'cinema'),
+    pictureShape: oneOf(p.picture_shape, PICTURE_SHAPES, 'full'),
     activeFrom: oneOf(p.active_from, ACTIVE_FROM, '17:00'),
     nightFrom: oneOf(p.night_from, NIGHT_FROM, '18:00'),
     darkScenes: oneOf(p.dark_scenes, DARK_SCENES, 'glow'),

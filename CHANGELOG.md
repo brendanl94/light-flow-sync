@@ -24,8 +24,8 @@ All notable changes to Light Flow Sync are listed here. The format follows
   and 00:00, and now also turns white and pale light warm (2700 K) while strong colours
   keep their hue. Coming on or going off during a film, it fades over a minute.
 - **New defaults** for a fresh install: lights off when the TV turns off, Fireplace when
-  the picture is still, Warm glow for dark scenes, the flash limiter on, the Cinema
-  picture shape, active hours from 17:00 to 05:00, and night comfort from 18:00. Settings
+  the picture is still, Warm glow for dark scenes, the flash limiter on, the Full
+  screen picture shape, active hours from 17:00 to 05:00, and night comfort from 18:00. Settings
   you already chose are kept.
 
 ### Removed
