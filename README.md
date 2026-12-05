@@ -214,7 +214,7 @@ too.
 
 ### 7. Advanced
 
-Ten settings on one screen. Each default is how sync has always behaved. Back on any
+Eleven settings on one screen. Each default is how sync has always behaved. Back on any
 screen names where it goes.
 
 | Setting | Default | Choices |
@@ -227,6 +227,7 @@ screen names where it goes.
 | **Picture shape** | Full screen | **Cinema** reads inside bars above and below (up to 2.76:1). **4:3** reads inside bars at the sides. **Auto** finds the bars itself, and a dark scene is never taken for bars |
 | **Active hours** | Always | **After sunset** (from the bridge's location) or **from 17:00, 18:00, 19:00 or 20:00**, until 05:00. Outside them, sync waits and leaves your lights alone, and Home says when it starts. At 05:00 the lights are restored, even while a still-picture effect plays |
 | **Night comfort** | Off | **From 22:00, 23:00 or 00:00** until 06:00: 40 % dimmer, with the flash limiter on |
+| **Dimmer switch** | Off | Choose a Hue dimmer switch. While sync runs, **brighten** and **dim** step sync's brightness (100, 80, 60, 45, 30, 20 or 10 %, held for next time) and **Off** (or the power button) stops sync and turns the lights off. When sync is off, the switch works as usual |
 | **Appearance** | Auto | Auto, Light or Dark. Auto is light from 07:00 to 19:00 |
 | **Reduce motion** | Off | **On**: screens change without animation |
 
