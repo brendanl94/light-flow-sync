@@ -29,7 +29,7 @@ export const DETECTED_SHAPES = ['full', 'cinema', 'four_three', 'boxed'] as cons
 export const DARK_SCENES = ['follow', 'dark', 'glow'] as const;
 export const FLASH_LIMITS = ['off', 'on'] as const;
 export const ACTIVE_FROM = ['always', 'sunset', '17:00', '18:00', '19:00', '20:00'] as const;
-export const NIGHT_FROM = ['off', '22:00', '23:00', '00:00'] as const;
+export const NIGHT_FROM = ['off', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00', '00:00'] as const;
 export const LIGHT_MAX = [100, 80, 60, 40, 20] as const;
 export const LIGHT_FLOOR = [0, 5, 10, 20] as const;
 export const LINK_STATES = ['ok', 'weak', 'lost'] as const;
@@ -267,20 +267,20 @@ export function parseStatus(p: Pairs): Status {
     colourMode: oneOf(p.colour_mode, COLOUR_MODES, 'average'),
     responseMode: oneOf(p.response_mode, RESPONSE_MODES, 'output-clocked'),
     brightness: oneOf(p.brightness, BRIGHTNESS_LEVELS, 'standard'),
-    whenTvOff: oneOf(p.when_tv_off, TV_OFF_ACTIONS, 'restore'),
+    whenTvOff: oneOf(p.when_tv_off, TV_OFF_ACTIONS, 'off'),
     tvOffScene: p.tv_off_scene || '',
     tvOffSceneName: p.tv_off_scene_name || '',
-    whenStill: oneOf(p.when_still, STILL_ACTIONS, 'keep'),
+    whenStill: oneOf(p.when_still, STILL_ACTIONS, 'fire'),
     health: cached('health', p.health, health),
     // The service leaves the key out until it has read the scenes, and sends "[]" for none.
     scenes: p.scenes === undefined ? null : list('scenes', p.scenes, scene) ?? NONE,
     lightColours: cached('light_colours', p.light_colours, colours) ?? NO_COLOURS,
     captureProblem: p.capture_problem || '',
     pictureShape: oneOf(p.picture_shape, PICTURE_SHAPES, 'full'),
-    activeFrom: oneOf(p.active_from, ACTIVE_FROM, 'always'),
-    nightFrom: oneOf(p.night_from, NIGHT_FROM, 'off'),
-    darkScenes: oneOf(p.dark_scenes, DARK_SCENES, 'follow'),
-    flashLimit: oneOf(p.flash_limit, FLASH_LIMITS, 'off'),
+    activeFrom: oneOf(p.active_from, ACTIVE_FROM, '17:00'),
+    nightFrom: oneOf(p.night_from, NIGHT_FROM, '18:00'),
+    darkScenes: oneOf(p.dark_scenes, DARK_SCENES, 'glow'),
+    flashLimit: oneOf(p.flash_limit, FLASH_LIMITS, 'on'),
     lightLimits: list('light_limits', p.light_limits, limit) ?? NONE,
     sunsetKnown: p.sunset_known === 'true' ? true : p.sunset_known === 'false' ? false : null,
     shapeDetected: p.shape_detected ? oneOf<DetectedShape | ''>(p.shape_detected, DETECTED_SHAPES, '') || null : null,
