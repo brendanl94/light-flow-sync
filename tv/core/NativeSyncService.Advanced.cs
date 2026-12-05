@@ -130,6 +130,73 @@ namespace LightFlowSync.Core
             _frames.Wake();
         }
 
+        public string DimmerSwitch { get { lock (_gate) return _config.Tv.DimmerSwitch; } }
+        public string DimmerSwitchName { get { lock (_gate) return _config.Tv.DimmerSwitchName; } }
+        public int DimmerLevel { get { return Control.DimmerLevel; } }
+
+        /// <summary>
+        /// Chooses the dimmer switch that steers sync, or "off". It must be one
+        /// of the switches the last health read listed, which also gives its name.
+        /// Takes effect from the next session.
+        /// </summary>
+        public void SetDimmerSwitch(string value)
+        {
+            string id = null, name = null;
+            if (value != "off")
+            {
+                foreach (JToken s in ParseJsonArray(SwitchesJson))
+                    if (string.Equals((string)s["id"], value, StringComparison.OrdinalIgnoreCase)) { id = (string)s["id"]; name = (string)s["name"]; }
+                if (!TvSettings.IsResourceId(id)) throw new ConfigurationException("That switch is unavailable. Open the list again.");
+            }
+            lock (_gate)
+            {
+                if (string.Equals(id, _config.Tv.DimmerSwitch, StringComparison.OrdinalIgnoreCase) && name == _config.Tv.DimmerSwitchName) return;
+                _config.Tv.DimmerSwitch = id;
+                _config.Tv.DimmerSwitchName = name;
+                if (id == null) { _config.Tv.DimmerLevel = Advanced.DimmerLevels.Default; Control.SetDimmerLevel(Advanced.DimmerLevels.Default); }
+                _log("Dimmer switch: " + (name ?? "off"));
+                SaveChoice("choice of dimmer switch");
+            }
+            _frames.Wake();
+        }
+
+        /// <summary>One step brighter (+1) or dimmer (-1), from the dimmer switch. Saved, so the next session keeps it.</summary>
+        internal void StepDimmer(int direction)
+        {
+            lock (_gate)
+            {
+                int level = Advanced.DimmerLevels.Step(Control.DimmerLevel, direction);
+                if (level == Control.DimmerLevel) return;
+                Control.SetDimmerLevel(level);
+                _config.Tv.DimmerLevel = level;
+                _log("Dimmer switch: " + level + " %");
+                SaveChoice("dimmer level");
+            }
+        }
+
+        /// <summary>Follows the chosen dimmer switch for this session, or null when none is chosen.</summary>
+        private SwitchWatch StartSwitchWatch(IBridgeClient bridge, CancellationToken token)
+        {
+            string id = DimmerSwitch;
+            if (id == null || !(bridge is ISwitchEvents events)) return null;
+            var watch = new SwitchWatch(events, id, StepDimmer, _log, token);
+            _background(watch.Run);
+            return watch;
+        }
+
+        /// <summary>Off on the dimmer switch: sync off and saved, without cancelling the session that is ending.</summary>
+        private void TurnOffFromSwitch()
+        {
+            lock (_gate)
+            {
+                _config.Output.Enabled = false;
+                Control.SetEnabled(false);
+                _lightColours = null;
+                SaveChoice("power setting");
+            }
+            _log("Dimmer switch: sync off.");
+        }
+
         public void SetDarkScenes(string value)
         {
             if (!Advanced.DarkScenes.IsValid(value)) throw new ConfigurationException("Choose what dark scenes do from the list.");

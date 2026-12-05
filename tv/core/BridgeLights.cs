@@ -73,11 +73,27 @@ namespace LightFlowSync.Core
             return ScenesFor(scenes, groups, lights);
         }
 
+        /// <summary>The health report, plus "switches": the dimmer switches, with ids, which the caller takes out before showing it.</summary>
         public JObject Health(IReadOnlyList<string> lights, CancellationToken token)
         {
-            return HealthReport(lights, Clip(HttpMethod.Get, "light", null, token), Clip(HttpMethod.Get, "device", null, token),
+            JArray devices = Clip(HttpMethod.Get, "device", null, token);
+            JObject report = HealthReport(lights, Clip(HttpMethod.Get, "light", null, token), devices,
                 Clip(HttpMethod.Get, "zigbee_connectivity", null, token), Clip(HttpMethod.Get, "device_software_update", null, token),
                 Clip(HttpMethod.Get, "device_power", null, token));
+            report["switches"] = Switches(devices);
+            return report;
+        }
+
+        /// <summary>The dimmer switches the menu offers to steer sync, [{id, name}] by name.</summary>
+        internal static JArray Switches(JArray devices)
+        {
+            return new JArray(devices.Where(DimmerSwitch.IsDimmer).Where(d => TvSettings.IsResourceId((string)d["id"]))
+                .Select(d => new JObject
+                {
+                    ["id"] = ((string)d["id"]).ToLowerInvariant(),
+                    ["name"] = TvSettings.CleanName((string)d["metadata"]?["name"]) ?? "Dimmer switch"
+                })
+                .OrderBy(s => (string)s["name"], StringComparer.OrdinalIgnoreCase).Take(20));
         }
 
         public TimeSpan? SunsetToday(CancellationToken token) { return ParseSunset(Clip(HttpMethod.Get, "geolocation", null, token)); }

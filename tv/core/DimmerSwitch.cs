@@ -276,6 +276,8 @@ namespace LightFlowSync.Core
                                 int read;
                                 while ((read = stream.Read(chunk, 0, chunk.Length)) > 0) parser.Feed(chunk, read);
                             }
+                            // Closing the reply on cancel can look like the end of the stream.
+                            token.ThrowIfCancellationRequested();
                         }
                         catch (Exception ex) when (token.IsCancellationRequested && (ex is System.IO.IOException || ex is ObjectDisposedException || ex is HttpRequestException))
                         { token.ThrowIfCancellationRequested(); }

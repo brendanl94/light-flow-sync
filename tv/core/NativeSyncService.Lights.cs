@@ -95,7 +95,7 @@ namespace LightFlowSync.Core
         private string _identify = "stop", _identifyDone = "stop";
         private double _identifyNext, _identifyAt;
         private bool _healthWanted, _scenesWanted;
-        private volatile string _healthJson = "", _scenesJson = "";
+        private volatile string _healthJson = "", _scenesJson = "", _switchesJson = "";
         private IBridgeClient _choreBridge;
         private readonly List<string> _signalled = new List<string>();
         private sealed class AreaLights
@@ -107,6 +107,8 @@ namespace LightFlowSync.Core
 
         /// <summary>The health report for the selected area, as JSON, or empty before the first read.</summary>
         public string HealthJson { get { return _healthJson; } }
+        /// <summary>The bridge's dimmer switches, [{id, name}], as JSON, or empty before the first health read.</summary>
+        public string SwitchesJson { get { return _switchesJson; } }
         /// <summary>The scenes that include the selected area's lights, as JSON, or empty before the first read.</summary>
         public string ScenesJson { get { return _scenesJson; } }
 
@@ -271,7 +273,12 @@ namespace LightFlowSync.Core
             if (string.IsNullOrEmpty(areaId)) { _healthJson = ""; return; }
             AreaLights lights = LightsOf(areaId, token);
             if (lights == null) return;
-            _healthJson = ChoreBridge(token).Health(lights.Lights, token).ToString(Formatting.None);
+            JObject health = ChoreBridge(token).Health(lights.Lights, token);
+            // The switches carry ids for choosing one; the health report itself names no device.
+            JToken switches = health["switches"];
+            health.Remove("switches");
+            _switchesJson = (switches ?? new JArray()).ToString(Formatting.None);
+            _healthJson = health.ToString(Formatting.None);
         }
 
         private void ReadScenes(CancellationToken token)

@@ -113,6 +113,7 @@ namespace LightFlowSync.Service
                             if (request.ExtraData.TryGet("night_from", out string nightFrom)) sync?.SetNightFrom(nightFrom);
                             if (request.ExtraData.TryGet("dark_scenes", out string dark)) sync?.SetDarkScenes(dark);
                             if (request.ExtraData.TryGet("flash_limit", out string flash)) sync?.SetFlashLimit(flash);
+                            if (request.ExtraData.TryGet("dimmer_switch", out string dimmer)) sync?.SetDimmerSwitch(dimmer);
                             if (request.ExtraData.TryGet("light_limit", out string limit)) sync?.SetLightLimit(limit);
                             // Like the brightness preview: sent only while the light's picker is open.
                             request.ExtraData.TryGet("light_limit_preview", out string limitPreview);
@@ -182,7 +183,8 @@ namespace LightFlowSync.Service
                 darkScenes: sync?.DarkScenes, flashLimit: sync?.FlashLimit, lightLimits: sync?.LightLimitsJson,
                 sunsetKnown: sync != null && sync.SunsetRead ? sync.SunsetKnown : (bool?)null,
                 shapeDetected: sync != null && sync.PictureShape == Advanced.PictureShapes.Auto ? Sampler.ShapeDetected : null,
-                syncStarts: sync?.SyncStarts, nightActive: sync != null && sync.NightActive, latency: sync?.LatencyJson);
+                syncStarts: sync?.SyncStarts, nightActive: sync != null && sync.NightActive, latency: sync?.LatencyJson,
+                dimmerSwitch: sync?.DimmerSwitch, dimmerSwitchName: sync?.DimmerSwitchName, dimmerLevel: sync?.DimmerLevel ?? 100, switches: sync?.SwitchesJson);
             if (setup != null)
                 PanelProtocol.WriteSetup((key, value) => reply.ExtraData.Add(key, value), setup);
             request.ReplyToLaunchRequest(reply, AppControlReplyResult.Succeeded);
