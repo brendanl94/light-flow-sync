@@ -19,7 +19,7 @@ namespace LightFlowSync.Core.Tests
         public void EveryAdvancedSettingStartsAtTheRecommendedChoiceAndUnknownNamesReadAsDefaults()
         {
             var tv = new TvSettings();
-            Assert.Equal("cinema", tv.PictureShape);
+            Assert.Equal("full", tv.PictureShape);
             Assert.Equal("17:00", tv.ActiveFrom);
             Assert.Equal("18:00", tv.NightFrom);
             Assert.Equal("glow", tv.DarkScenes);
@@ -42,7 +42,7 @@ namespace LightFlowSync.Core.Tests
                 ["not-an-id"] = new JObject { ["max"] = 40, ["min"] = 0 },
             };
             TvSettings loaded = SyncConfiguration.Parse(json.ToString()).Tv;
-            Assert.Equal("cinema", loaded.PictureShape);
+            Assert.Equal("full", loaded.PictureShape);
             Assert.Equal("17:00", loaded.ActiveFrom);
             Assert.Equal("18:00", loaded.NightFrom);
             Assert.Equal("glow", loaded.DarkScenes);

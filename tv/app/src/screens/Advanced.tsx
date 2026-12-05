@@ -95,7 +95,7 @@ export function ShapePicker({ status, client, back }: Props) {
       text="Films and older shows leave black bars. Reading inside them keeps your lights in colour."
       note={status.pictureShape === 'auto' && status.shapeDetected ? <p className="note">Auto sees: {DETECTED[status.shapeDetected]}.</p> : undefined}
       preview={(v) => <ShapeDiagram shape={v} />}
-      choices={PICTURE_SHAPES.map((v) => ({ value: v, ...SHAPE[v], tag: v === 'cinema' ? 'Default' : undefined }))} current={status.pictureShape}
+      choices={PICTURE_SHAPES.map((v) => ({ value: v, ...SHAPE[v], tag: v === 'full' ? 'Default' : undefined }))} current={status.pictureShape}
       onChoose={(v) => { if (v !== status.pictureShape) client.command({ picture_shape: v }); back(); }} />
   );
 }

@@ -11,7 +11,7 @@ describe('parseStatus', () => {
     expect(s.brightness).toBe('standard');
     expect(s.whenTvOff).toBe('off');
     expect(s.whenStill).toBe('fire');
-    expect(s.pictureShape).toBe('cinema');
+    expect(s.pictureShape).toBe('full');
     expect(s.activeFrom).toBe('17:00');
     expect(s.nightFrom).toBe('18:00');
     expect(s.darkScenes).toBe('glow');
@@ -38,7 +38,7 @@ describe('parseStatus', () => {
     expect(s.brightness).toBe('standard');
     expect(s.whenTvOff).toBe('off');
     expect(s.whenStill).toBe('fire');
-    expect(s.pictureShape).toBe('cinema');
+    expect(s.pictureShape).toBe('full');
     expect(s.activeFrom).toBe('17:00');
     expect(s.nightFrom).toBe('18:00');
     expect(s.darkScenes).toBe('glow');

@@ -6,7 +6,7 @@ namespace LightFlowSync.Core
 {
     /// <summary>
     /// The Advanced settings. Each default is the choice recommended for an
-    /// evening at home (cinema shape, warm glow, flash limiter on, active from
+    /// evening at home (full-screen shape, warm glow, flash limiter on, active from
     /// 17:00, night comfort from 18:00), and a name this version does not know
     /// reads as the default.
     /// </summary>
@@ -17,7 +17,7 @@ namespace LightFlowSync.Core
             /// <summary>Full: today's sample points. Cinema: top and bottom points clear of bars up to 2.76:1.
             /// FourThree: side points clear of 4:3 bars. Auto: probes find the bars.</summary>
             public const string Full = "full", Auto = "auto", Cinema = "cinema", FourThree = "four_three";
-            public const string Default = Cinema;
+            public const string Default = Full;
             public static bool IsValid(string s) { return s == Full || s == Auto || s == Cinema || s == FourThree; }
         }
 

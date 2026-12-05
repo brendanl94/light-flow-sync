@@ -100,7 +100,7 @@ export class MockTransport implements Transport {
   private whenTvOff = 'off';
   private tvOffScene = '';
   private whenStill = 'fire';
-  private pictureShape = 'cinema';
+  private pictureShape = 'full';
   private activeFrom = '17:00';
   private nightFrom = '18:00';
   private darkScenes = 'glow';
