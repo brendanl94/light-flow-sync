@@ -367,6 +367,9 @@ Not on the same lights at the same moment: a Hue entertainment area takes one st
 a time. If you start the other app, this one steps aside, leaves the lights alone and
 starts again by itself when the other app stops.
 
+For how the two apps compare on accounts, data, the pairing key and updates, see
+[privacy and security compared](docs/privacy-comparison.md).
+
 </details>
 
 <details>
