@@ -20,6 +20,22 @@ export function reportContext(read: () => Record<string, unknown>) {
   context = read;
 }
 
+let lastServiceLine = 0;
+
+/** Posts the service's log lines not posted yet ("number TAB time TAB message" per line). */
+export function reportServiceLog(text: string) {
+  if (!URL || !text) return;
+  const lines = text.split('\n');
+  const number = (line: string) => Number(line.split('\t', 1)[0]) || 0;
+  const newest = Math.max(...lines.map(number));
+  // A restarted service numbers from 1 again.
+  if (newest < lastServiceLine) lastServiceLine = 0;
+  const fresh = lines.filter((line) => number(line) > lastServiceLine);
+  if (!fresh.length) return;
+  lastServiceLine = newest;
+  void fetch(URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ stage: 'service', payload: { lines: fresh } }) }).catch(() => undefined);
+}
+
 export function startReport(client: Pausable) {
   if (!URL) return;
   const post = (event: string, more: Record<string, unknown> = {}) =>
