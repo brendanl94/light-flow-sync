@@ -254,6 +254,20 @@ namespace LightFlowSync.Core.Tests
         }
 
         [Fact]
+        public void AWatchWhoseSessionIsGoneEndsInsteadOfThrowing()
+        {
+            // A watch on a background thread must never throw: it would end the whole service.
+            var source = new CancellationTokenSource();
+            CancellationToken token = source.Token;
+            source.Dispose();
+            var events = new Events { FailFirst = new BridgeConnectionException("gone") };
+            var log = new List<string>();
+            new SwitchWatch(events, null, _ => true, _ => { }, log.Add, token).Run();
+            Assert.Contains(log, l => l.Contains("event stream failed (gone)"));
+            Assert.Contains(log, l => l.Contains("watch ended"));
+        }
+
+        [Fact]
         public void ABridgeWithoutDimmerSwitchesStopsTheWatchQuietly()
         {
             var events = new Events { Found = new DimmerSwitch[0] };
@@ -326,6 +340,55 @@ namespace LightFlowSync.Core.Tests
             Assert.InRange(dimmed, 1000, full * 2 / 3);
         }
 
+        [Fact]
+        public void WithTheMenuOpenADimmerStepChangesTheHeldColoursAndABrightnessPreviewShowsFullLevel()
+        {
+            var clock = new VirtualClock();
+            using var mailbox = new FrameMailbox();
+            mailbox.Publish(1, 1, Enumerable.Repeat((byte)255, 12).ToArray(), 0);
+            var control = new StreamControl(true, responseMode: ResponseModes.Current);
+            var transport = new RecordingDtls(clock);
+            var red = new Dictionary<string, int>();
+            transport.AfterSend = () =>
+            {
+                int n = transport.Sends.Count;
+                if (n == 3) { red["streaming"] = Red(transport.Sends[2]); control.Hold(clock.Now, 60); }
+                if (n == 6) { red["held"] = Red(transport.Sends[5]); control.SetDimmerLevel(30); }
+                if (n == 9) { red["dimmed"] = Red(transport.Sends[8]); control.SetPreviewBrightness(BrightnessLevels.Standard); }
+                if (n == 12) { red["preview"] = Red(transport.Sends[11]); control.SetEnabled(false); }
+            };
+            var channels = new[] { new Channel(0, 0, 0, 0) };
+            new SenderLoop(clock).Run(transport, mailbox, channels, NativeOracle.Config().Area.Id, NativeOracle.Config().Output, control,
+                CancellationToken.None, _ => { });
+            Assert.Equal(red["streaming"], red["held"]);
+            Assert.InRange(red["dimmed"], 1000, red["held"] * 2 / 3);
+            Assert.Equal(red["held"], red["preview"]);
+        }
+
+        [Fact]
+        public void TheHealthReadReusesTheSwitchSetupForAMinuteAndTheWatchReadsItFresh()
+        {
+            var device = Device(DeviceV2, "RWL022", "Hue dimmer switch", "Living room dimmer", 1);
+            var handler = new ScriptedHttp();
+            handler.Respond = request =>
+            {
+                string type = request.RequestUri.AbsolutePath.Substring("/clip/v2/resource/".Length);
+                JArray data = type == "device" ? new JArray(device) : type == "button" ? Buttons(1) : new JArray();
+                return ScriptedHttp.Json(new JObject { ["errors"] = new JArray(), ["data"] = data }.ToString());
+            };
+            int Reads(string type) => handler.Requests.Count(r => (string)r["path"] == "/clip/v2/resource/" + type);
+            using (var client = new BridgeClient(NativeOracle.Config().Bridge, handler))
+            {
+                Assert.Single(client.Health(new string[0], CancellationToken.None)["switches"]);
+                client.Health(new string[0], CancellationToken.None);
+                Assert.Equal(2, Reads("device"));
+                Assert.Equal(1, Reads("button"));
+                Assert.Equal(1, Reads("zone"));
+                Assert.Single(client.Switches(new string[0], CancellationToken.None));
+                Assert.Equal(2, Reads("button"));
+            }
+        }
+
         // ---- A whole session ----
 
         sealed class SwitchBridge : IBridgeClient, ISwitchEvents
@@ -349,11 +412,50 @@ namespace LightFlowSync.Core.Tests
                 return new[] { V2, V1Elsewhere };
             }
             public IReadOnlyList<string> Asked;
+            public int Listening, Listens;
             public void Listen(Action<string, string> onButton, CancellationToken token)
             {
-                foreach (var (id, ev) in Presses.GetConsumingEnumerable(token)) { onButton(id, ev); Delivered.Set(); }
+                Interlocked.Increment(ref Listening); Interlocked.Increment(ref Listens);
+                try { foreach (var (id, ev) in Presses.GetConsumingEnumerable(token)) { onButton(id, ev); Delivered.Set(); } }
+                finally { Interlocked.Decrement(ref Listening); }
             }
             public void Dispose() { }
+        }
+
+        [Fact]
+        public void EachSessionsSwitchWatchEndsWithItsSession()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            using var stop = new CancellationTokenSource();
+            var bridge = new SwitchBridge();
+            var cfg = NativeOracle.Config();
+            cfg.Bridge.HttpsPort = 12345;
+            // The picture stops after a few packets, so the first session ends by itself.
+            cfg.Output.IdleAfterSeconds = .2; cfg.Output.ReleaseAfterIdleSeconds = .5;
+            byte[] grey = Enumerable.Repeat((byte)90, 12).ToArray();
+            int sessions = 0;
+            bool listened = false, firstEnded = false;
+            var sync = new NativeSyncService(cfg, frames, _ => { }, clock: clock, makeBridge: (_, trust) => bridge, connect: (_, token) =>
+            {
+                if (++sessions == 2) firstEnded = SpinWait.SpinUntil(() => Volatile.Read(ref bridge.Listening) == 0, 5000);
+                var transport = new RecordingDtls(clock);
+                transport.AfterSend = () =>
+                {
+                    if (sessions == 1 && transport.Sends.Count == 2)
+                        listened = SpinWait.SpinUntil(() => Volatile.Read(ref bridge.Listening) == 1, 5000);
+                    if (transport.Sends.Count < 5) frames.Publish(1, 1, grey, clock.Now);
+                };
+                return transport;
+            });
+            frames.Publish(1, 1, grey, 0);
+            clock.At(3, () => frames.Publish(1, 1, grey, clock.Now));   // a new picture starts the next session
+            clock.At(6, stop.Cancel);
+            sync.Run(stop.Token);
+            Assert.True(listened, "the first session's watch was listening");
+            Assert.True(sessions >= 2, "a second session started");
+            Assert.True(firstEnded, "the first session's watch ended before the next session");
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref bridge.Listening) == 0, 5000), "no watch outlives the service");
         }
 
         [Fact]

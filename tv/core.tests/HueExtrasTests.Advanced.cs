@@ -502,5 +502,25 @@ namespace LightFlowSync.Core.Tests
             Assert.Throws<ConfigurationException>(() => sync.SetDimmerSwitch(Lounge + ":maybe"));
             Assert.Throws<ConfigurationException>(() => sync.SetDimmerSwitch("dddddddd-0000-4000-8000-000000000009:on"));
         }
+
+        [Fact]
+        public void ChoosingABrightnessSetsTheDimmerBackToFull()
+        {
+            var clock = new VirtualClock();
+            using var frames = new FrameMailbox();
+            var sync = Make(clock, frames, new FakeHue());
+            sync.StepDimmer(-1); sync.StepDimmer(-1);
+            Assert.Equal(60, sync.DimmerLevel);
+            // A new level: the dimmer step no longer holds the lights at a fraction of it.
+            sync.SetBrightness(BrightnessLevels.Dim);
+            Assert.Equal(100, sync.DimmerLevel);
+            Assert.Equal(BrightnessLevels.Dim, sync.Control.Brightness);
+            // The same level again still counts as the latest word.
+            sync.StepDimmer(-1);
+            Assert.Equal(80, sync.DimmerLevel);
+            sync.SetBrightness(BrightnessLevels.Dim);
+            Assert.Equal(100, sync.DimmerLevel);
+            Assert.Throws<ConfigurationException>(() => sync.SetBrightness("blinding"));
+        }
     }
 }

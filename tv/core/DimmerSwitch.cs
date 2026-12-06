@@ -273,7 +273,20 @@ namespace LightFlowSync.Core
             _buttons = map;
         }
 
+        /// <summary>
+        /// Runs until the session's token is cancelled. Never throws: it runs on a
+        /// background thread, where an exception would end the whole service.
+        /// </summary>
         public void Run()
+        {
+            try { Follow(); }
+            catch (OperationCanceledException) { }
+            catch (ObjectDisposedException) { }
+            catch (Exception ex) { _log("Dimmer switch: stopped following the switches (" + ex.GetType().Name + ")."); }
+            _log("Dimmer switch: watch ended.");
+        }
+
+        private void Follow()
         {
             bool known = false;
             int failures = 0;
@@ -289,17 +302,29 @@ namespace LightFlowSync.Core
                         known = true;
                         _log("Dimmer switch: " + string.Join(", ", switches.Select(d => d.Name + (_controls(d) ? " controls sync" : " left alone"))) + ".");
                     }
+                    if (failures == 0 || failures % 10 == 0) _log("Dimmer switch: listening for presses.");
                     _events.Listen(Handle, _token);
                     failures = 0;
                 }
                 catch (OperationCanceledException) { return; }
-                catch (BridgeAccessException) { return; }
-                catch (BridgeIdentityException) { return; }
-                catch (Exception) { failures++; }
+                catch (BridgeAccessException) { _log("Dimmer switch: the bridge refused the event stream."); return; }
+                catch (BridgeIdentityException) { _log("Dimmer switch: the bridge's certificate changed; not listening."); return; }
+                catch (Exception ex)
+                {
+                    failures++;
+                    // The first failure and then every tenth, so a bridge that is away does not flood the log.
+                    if (failures == 1 || failures % 10 == 0)
+                        _log("Dimmer switch: " + (known ? "event stream" : "reading the switches") + " failed (" + Describe(ex) + "); trying again.");
+                }
                 if (_verdict != null) return;
                 double wait = failures > 2 ? SlowRetrySeconds : RetrySeconds;
                 if (_token.WaitHandle.WaitOne(TimeSpan.FromSeconds(wait))) return;
             }
+        }
+
+        private static string Describe(Exception ex)
+        {
+            return ex is BridgeHttpException http ? "HTTP " + http.Status : ex is BridgeException ? ex.Message : ex.GetType().Name;
         }
 
         internal void Handle(string buttonId, string ev)
@@ -323,15 +348,36 @@ namespace LightFlowSync.Core
         public IReadOnlyList<DimmerSwitch> Switches(IReadOnlyList<string> areaLights, CancellationToken token)
         {
             return SwitchesFrom(areaLights, Clip(HttpMethod.Get, "light", null, token), Clip(HttpMethod.Get, "device", null, token),
-                new JArray(), token);
+                new JArray(), token, reuse: false);
         }
 
-        /// <summary>The dimmer switches among these devices; reads buttons, setups and rooms only when there is one.</summary>
-        private List<DimmerSwitch> SwitchesFrom(IReadOnlyList<string> areaLights, JArray lights, JArray devices, JArray power, CancellationToken token)
+        /// <summary>How long the health read reuses the buttons, setups and rooms it read.</summary>
+        internal const int SetupReuseMs = 60000;
+        private readonly object _setupGate = new object();
+        private JArray[] _setup;
+        private readonly System.Diagnostics.Stopwatch _setupAge = new System.Diagnostics.Stopwatch();
+
+        /// <summary>
+        /// The dimmer switches among these devices; reads buttons, setups and rooms only
+        /// when there is one. The health read, repeated while the menu is open, reuses
+        /// those four reads for a minute: they rarely change, and each read made the
+        /// Lights and accessories page wait longer before it could flash a light.
+        /// </summary>
+        private List<DimmerSwitch> SwitchesFrom(IReadOnlyList<string> areaLights, JArray lights, JArray devices, JArray power, CancellationToken token,
+            bool reuse)
         {
             if (!devices.Any(DimmerSwitch.IsDimmer)) return new List<DimmerSwitch>();
-            return DimmerSwitch.All(areaLights, lights, devices, Clip(HttpMethod.Get, "button", null, token), Optional("behavior_instance", token),
-                Clip(HttpMethod.Get, "room", null, token), Clip(HttpMethod.Get, "zone", null, token), power);
+            JArray[] setup = null;
+            if (reuse)
+                lock (_setupGate)
+                    if (_setup != null && _setupAge.ElapsedMilliseconds < SetupReuseMs) setup = _setup;
+            if (setup == null)
+            {
+                setup = new[] { Clip(HttpMethod.Get, "button", null, token), Optional("behavior_instance", token),
+                    Clip(HttpMethod.Get, "room", null, token), Clip(HttpMethod.Get, "zone", null, token) };
+                lock (_setupGate) { _setup = setup; _setupAge.Restart(); }
+            }
+            return DimmerSwitch.All(areaLights, lights, devices, setup[0], setup[1], setup[2], setup[3], power);
         }
 
         /// <summary>A resource list an older bridge may not have: empty then, instead of failing the read.</summary>

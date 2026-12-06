@@ -275,6 +275,7 @@ namespace LightFlowSync.Core
             string heldLevel = null;
             bool wasHolding = false;
             int heldVersion = -1;
+            double heldDimmer = 1;
             var shaper = new OutputShaper();
             int limitsVersion = -1;
             LightLimit[] limits = null;
@@ -309,6 +310,7 @@ namespace LightFlowSync.Core
                             held = HeldScene(map, dominant, response, lastFrame, lastMode, lastResponse);
                             heldLevel = lastLevel;
                             heldVersion = control.ShapingVersion;
+                            heldDimmer = control.DimmerScale;
                         }
                         response.Reset(); targets = null;
                         countGaps = false;
@@ -322,12 +324,16 @@ namespace LightFlowSync.Core
                         // unchanged.
                         string shown = control.PreviewBrightness ?? control.Brightness;
                         int version = control.ShapingVersion;
-                        if (held != null && (shown != heldLevel || version != heldVersion))
+                        // A dimmer switch press counts with the menu open too. A brightness
+                        // being previewed is shown at full dimmer level, because choosing it
+                        // sets the dimmer back to 100 %.
+                        double dimmer = control.PreviewBrightness != null ? 1 : control.DimmerScale;
+                        if (held != null && (shown != heldLevel || version != heldVersion || dimmer != heldDimmer))
                         {
-                            double heldGain = lastFade * BrightnessLevels.Scale(shown) * control.DimmerScale, heldLift = BrightnessLevels.Lift(shown);
+                            double heldGain = lastFade * BrightnessLevels.Scale(shown) * dimmer, heldLift = BrightnessLevels.Lift(shown);
                             lastMessage = encoder.Encode(shaper.Apply(BrightnessLevels.Render(held, heldGain, heldLift), now, heldGain, heldLift,
                                 control.DarkScenes, control.FlashLimit, control.NightActive, control.LimitsFor(channels, true), timed: false));
-                            heldLevel = shown; heldVersion = version;
+                            heldLevel = shown; heldVersion = version; heldDimmer = dimmer;
                         }
                         stats.Idle++;
                     }

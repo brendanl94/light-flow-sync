@@ -83,7 +83,7 @@ namespace LightFlowSync.Core
                 power = Clip(HttpMethod.Get, "device_power", null, token);
             JObject report = HealthReport(lights, lightResources, devices,
                 Clip(HttpMethod.Get, "zigbee_connectivity", null, token), Clip(HttpMethod.Get, "device_software_update", null, token), power);
-            report["switches"] = DimmerSwitch.ToJson(SwitchesFrom(lights, lightResources, devices, power, token));
+            report["switches"] = DimmerSwitch.ToJson(SwitchesFrom(lights, lightResources, devices, power, token, reuse: true));
             return report;
         }
 
