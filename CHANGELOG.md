@@ -17,6 +17,9 @@ All notable changes to Light Flow Sync are listed here. The format follows
 - **Supported devices** (`docs/supported-devices.md`): the supported Samsung TVs (Q60D
   2024, Q70B 2022), Hue Bridges (Pro and second generation) and lights, what a TV needs,
   and how to check yours. The README and the install guide link to it.
+- **Privacy and security compared** (`docs/privacy-comparison.md`): Light Flow Sync next
+  to the official Hue Sync TV app on cost, accounts, usage data, the picture, the pairing
+  key, updates and security reports, from Signify's published terms and data notice.
 
 ### Changed
 
