@@ -198,7 +198,7 @@ the TV is back on.
 
 | Item | What it does |
 | --- | --- |
-| **Diagnostics** | Connection, capture, capture-to-light latency and dropped frames, and engine messages, each of which opens in full |
+| **Diagnostics** | One screen to photograph for a report: whether sync is working, the TV (model, year, Tizen), the bridge (model, software), the area's lights and accessories, capture-to-light timings, the settings you changed, and messages that open in full. A QR code opens a new issue on your phone with these details filled in. It shows no addresses, serial numbers or ids |
 | **Lights and accessories** | Each light of the area and whether it answers, plus the battery of your accessories. Moving to a light makes it blink, so you can see which one it is |
 | **Advanced** | The settings below, each already set for an evening at home |
 | **Reset pairing** | Forget the bridge and set up again. Your lights and the Hue app are not changed |
