@@ -95,8 +95,6 @@ export interface Status {
   error: string;
   startup: string;
   shutdown: string;
-  /** Development builds only: the service's recent log lines, "number TAB time TAB message". */
-  devLog?: string;
   colourMode: ColourMode;
   responseMode: ResponseMode;
   brightness: Brightness;
@@ -284,7 +282,6 @@ export function parseStatus(p: Pairs): Status {
     error: p.error || '',
     startup: p.startup || '',
     shutdown: p.shutdown || '',
-    devLog: p.dev_log || '',
     colourMode: oneOf(p.colour_mode, COLOUR_MODES, 'average'),
     responseMode: oneOf(p.response_mode, RESPONSE_MODES, 'output-clocked'),
     brightness: oneOf(p.brightness, BRIGHTNESS_LEVELS, 'standard'),

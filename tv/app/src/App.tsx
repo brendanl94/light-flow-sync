@@ -15,7 +15,7 @@ import { Boot } from './screens/Boot';
 import { Diagnostics, Messages } from './screens/Diagnostics';
 import { ResetConfirm } from './screens/ResetConfirm';
 import { ActivePicker, Advanced, DarkPicker, FlashPicker, LightLimitPicker, LightLimits, NightPicker, ShapePicker } from './screens/Advanced';
-import { reportContext, reportServiceLog } from './dev/report';
+import { reportContext } from './dev/report';
 import { PatternScreen } from './dev/Pattern';
 
 export type Route = 'home' | 'room' | 'colour' | 'response' | 'brightness' | 'tvoff' | 'scene' | 'still' | 'lights' | 'help' | 'diagnostics'
@@ -238,7 +238,6 @@ export function App({ client }: { client: ServiceClient }) {
     override.current = handler;
   }, []);
 
-  useEffect(() => reportServiceLog(status?.devLog ?? ''), [status?.devLog]);
   useEffect(() => reportContext(() => ({
     view,
     focus: ((el) => el?.dataset.focusId || el?.textContent?.slice(0, 30) || '')(root.current && focused(root.current)),

@@ -23,10 +23,6 @@ namespace LightFlowSync.Service
         private NativeSyncService Sync { get { return _runtime?.Sync; } }
         private string _startupError = "";
         private volatile string _lastStats = "";
-#if SELF_TEST
-        // Development build only: the launcher posts these lines to the computer it reports to.
-        private readonly DevLog _devLog = new DevLog();
-#endif
         private static readonly Stopwatch StartupWatch = new Stopwatch();
         private volatile string _loadTiming = "";
         private int _areaRefresh;
@@ -87,9 +83,6 @@ namespace LightFlowSync.Service
         private void Log(string message)
         {
             if (message.StartsWith("sent=", StringComparison.Ordinal)) _lastStats = message;
-#if SELF_TEST
-            else _devLog.Add(message);
-#endif
             Tizen.Log.Info("LightFlowSync", message);
         }
 
@@ -225,9 +218,6 @@ namespace LightFlowSync.Service
                 dimmerLevel: sync?.DimmerLevel ?? 100, switches: sync?.SwitchesJson, tv: _tvInfo);
             if (setup != null)
                 PanelProtocol.WriteSetup((key, value) => reply.ExtraData.Add(key, value), setup);
-#if SELF_TEST
-            reply.ExtraData.Add("dev_log", _devLog.Text());
-#endif
             request.ReplyToLaunchRequest(reply, AppControlReplyResult.Succeeded);
         }
 
