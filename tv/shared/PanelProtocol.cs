@@ -34,7 +34,7 @@ namespace LightFlowSync.Panel
             string pictureShape = null, string activeFrom = null, string nightFrom = null, string darkScenes = null,
             string flashLimit = null, string lightLimits = null, bool? sunsetKnown = null, string shapeDetected = null,
             string syncStarts = null, bool nightActive = false, string latency = null,
-            int dimmerLevel = 100, string switches = null)
+            int dimmerLevel = 100, string switches = null, string tv = null)
         {
             add("version", Version);
             add("enabled", enabled ? "true" : "false");
@@ -72,6 +72,8 @@ namespace LightFlowSync.Panel
             if (dimmerLevel != 100) add("dimmer_level", dimmerLevel.ToString(System.Globalization.CultureInfo.InvariantCulture));
             // JSON [{id, name, on, battery, low}]: the bridge's dimmer switches and whether each steers sync.
             Optional(add, "switches", switches);
+            // JSON {model, year, firmware, resolution, network, tizen}, for Diagnostics: no names, ids or addresses.
+            Optional(add, "tv", tv);
             // Capture-to-light timings and counters, JSON, once a session has sent.
             Optional(add, "latency", latency);
             // JSON, present once read: the area's light health, and its scenes.

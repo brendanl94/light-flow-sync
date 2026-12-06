@@ -264,7 +264,7 @@ export class MockTransport implements Transport {
       return JSON.stringify({
         lights: MANY_LIGHTS.map(([name, product], i) => ({ index: i, name, product, link: i === 4 ? 'weak' : 'ok', update: i === 7 ? 'installing' : 'none' })),
         accessories: manyAccessories(),
-        bridge: { update: 'ready' },
+        bridge: { update: 'ready', model: 'BSB002', product: 'Hue Bridge', software: '1.71.2071030000' },
       });
     // In the order of the area's fixtures: the right lamp, the strip, the left lamp. The
     // names are as long as the Hue app's own defaults, so the layout is tried with them.
@@ -277,7 +277,7 @@ export class MockTransport implements Transport {
         link: lostLight && i === 1 ? 'lost' : 'ok', update: i === 2 ? 'ready' : 'none',
       })),
       accessories: [{ name: 'Hallway motion sensor', battery: lostLight ? 12 : 100, low: lostLight }],
-      bridge: { update: 'none' },
+      bridge: { update: 'none', model: 'BSB003', product: 'Hue Bridge Pro', software: '1.71.2071030000' },
     });
   }
 
@@ -408,6 +408,9 @@ export class MockTransport implements Transport {
     const colours = this.colours();
     if (colours) reply.light_colours = colours;
     if (this.scenario === 'no-picture' && this.state === 'streaming') reply.capture_problem = 'no-picture';
+    // ?tv=none: a TV whose device interface has not answered yet.
+    if (this.params.get('tv') !== 'none')
+      reply.tv = JSON.stringify({ model: 'QE55Q60DAUXXU', year: 2024, resolution: '3840x2160', network: 'wireless', tizen: '8.0' });
     return reply;
   }
 }

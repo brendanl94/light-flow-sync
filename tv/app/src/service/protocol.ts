@@ -60,7 +60,11 @@ export type Latency = {
 /** index: the light's place in the area's fixtures. */
 export type LightHealth = { index: number; name: string; product: string; link: LinkState; update: UpdateState };
 export type Accessory = { name: string; battery: number; low: boolean };
-export type Health = { lights: LightHealth[]; accessories: Accessory[]; bridgeUpdate: UpdateState };
+/** The bridge's model id (BSB002, BSB003), product name and software version; empty when unknown. */
+export type BridgeInfo = { model: string; product: string; software: string };
+export type Health = { lights: LightHealth[]; accessories: Accessory[]; bridgeUpdate: UpdateState; bridge: BridgeInfo };
+/** What Diagnostics shows about the TV. Empty or null where the TV does not say. */
+export type TvDetails = { model: string; year: number | null; firmware: string; resolution: string; network: '' | 'wired' | 'wireless'; tizen: string };
 export type Scene = { id: string; name: string; room: string };
 /** A Hue dimmer switch on the bridge, and whether it steers sync. Battery is null when the bridge does not say. */
 export type DimmerSwitch = { id: string; name: string; on: boolean; battery: number | null; low: boolean };
@@ -125,6 +129,8 @@ export interface Status {
   /** The bridge's dimmer switches. Null until the service has read them. */
   switches: DimmerSwitch[] | null;
   latency: Latency | null;
+  /** Null until the service has read the TV's details. */
+  tv: TvDetails | null;
   setup: Setup;
 }
 
@@ -205,6 +211,19 @@ function health(json: string): Health | null {
           .map((a) => ({ name: text(a.name) || 'Accessory', battery: a.battery as number, low: a.low === true }))
       : [],
     bridgeUpdate: oneOf(isRecord(h.bridge) ? text(h.bridge.update) : '', UPDATE_STATES, 'none'),
+    bridge: isRecord(h.bridge)
+      ? { model: text(h.bridge.model), product: text(h.bridge.product), software: text(h.bridge.software) }
+      : { model: '', product: '', software: '' },
+  };
+}
+
+function tvDetails(json: string): TvDetails | null {
+  const t: unknown = JSON.parse(json);
+  if (!isRecord(t)) return null;
+  const network = text(t.network);
+  return {
+    model: text(t.model), year: Number.isInteger(t.year) ? (t.year as number) : null, firmware: text(t.firmware),
+    resolution: text(t.resolution), network: network === 'wired' || network === 'wireless' ? network : '', tizen: text(t.tizen),
   };
 }
 
@@ -288,6 +307,7 @@ export function parseStatus(p: Pairs): Status {
     dimmerLevel: level(p.dimmer_level),
     switches: p.switches === undefined ? null : list('switches', p.switches, dimmerSwitch) ?? NONE,
     latency: cached('latency', p.latency, latency),
+    tv: cached('tv', p.tv, tvDetails),
     setup: {
       context: p.setup_context || '',
       stage: oneOf(p.setup_stage, SETUP_STAGES, 'ready'),
