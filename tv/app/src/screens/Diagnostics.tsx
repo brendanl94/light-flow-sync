@@ -58,10 +58,7 @@ export function Diagnostics({ snapshot, go }: { snapshot: Snapshot; go: (r: Rout
   const shape = s.pictureShape === 'auto' ? 'Auto: ' + (s.shapeDetected ? DETECTED[s.shapeDetected].toLowerCase() : 'looking') : SHAPE[s.pictureShape].title;
   return (
     <section className="screen diagnostics" aria-label="Diagnostics">
-      <header className="topbar"><div className="eyebrow">Diagnostics</div>
-        {/* Development builds only: test pictures for checking the lights from a desk. */}
-        {import.meta.env.VITE_REPORT_URL ? <Focusable focusId="pattern" className="btn quiet compact" onClick={() => go('pattern')}>Test patterns</Focusable> : null}
-      </header>
+      <header className="topbar"><div className="eyebrow">Diagnostics</div></header>
       <div className="verdict">
         <h2 className={'verdict-text ' + top.tone}><i className={'dot ' + top.tone} />{top.text}</h2>
         <p className="note">Take a photo of this screen to send with a report. It shows no addresses, serial numbers or ids.</p>
